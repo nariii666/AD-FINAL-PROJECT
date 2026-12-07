@@ -1,0 +1,35 @@
+.points-page { display: flex; min-height: 100vh; background: #f5f8f5; color: #20332c; font-family: Arial, sans-serif; }
+.points-content { box-sizing: border-box; width: min(100%, 1180px); margin: 0 auto; padding: 48px clamp(20px, 5vw, 64px); }
+.points-header { margin-bottom: 30px; }
+.points-header h1 { margin: 5px 0 8px; font-size: clamp(2rem, 4vw, 2.7rem); }
+.points-header > p:last-child { margin: 0; color: #62746c; }
+.points-eyebrow { margin: 0 0 5px; color: #54806b; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.points-summary, .points-reward-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.points-card, .points-reward-card { border: 1px solid #e0e9e2; border-radius: 14px; background: #fff; }
+.points-card { display: grid; gap: 8px; padding: 22px; }
+.points-card-label { color: #62746c; font-size: .9rem; }
+.points-card strong { font-size: 2rem; }
+.points-card > span:last-child { color: #718078; font-size: .85rem; }
+.points-total { border-color: #c6e4d1; background: #eaf6ee; }
+.points-section { margin-top: 38px; }
+.points-section h2 { margin: 0 0 16px; font-size: 1.45rem; }
+.points-reward-card { display: flex; flex-direction: column; padding: 20px; }
+.reward-star { color: #bc8a22; font-size: 1.35rem; }
+.points-reward-card h3 { margin: 12px 0 6px; font-size: 1.05rem; }
+.points-reward-card p { margin: 0 0 20px; color: #718078; font-size: .9rem; line-height: 1.5; }
+.reward-action { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; font-size: .85rem; font-weight: 700; }
+.reward-action button { border: 0; border-radius: 8px; padding: 9px 13px; background: #1d5945; color: white; font: inherit; cursor: pointer; }
+.reward-action button:disabled { background: #dce5df; color: #78867e; cursor: not-allowed; }
+.earn-list { margin: 0; padding: 0; border: 1px solid #e0e9e2; border-radius: 12px; background: #fff; list-style: none; }
+.earn-list li { display: flex; justify-content: space-between; gap: 16px; padding: 16px 20px; }
+.earn-list li + li { border-top: 1px solid #edf1ee; }
+.earn-list strong, .points-earned { color: #268052; }
+.transaction-scroll { overflow-x: auto; border: 1px solid #e0e9e2; border-radius: 12px; background: #fff; }
+.transaction-table { width: 100%; border-collapse: collapse; text-align: left; }
+.transaction-table th, .transaction-table td { padding: 15px 18px; border-bottom: 1px solid #edf1ee; white-space: nowrap; }
+.transaction-table th { color: #64746c; font-size: .8rem; font-weight: 600; }
+.transaction-table tbody tr:last-child td { border-bottom: 0; }
+.transaction-table td:last-child { font-weight: 700; }
+.points-used { color: #a2564e; }
+@media (max-width: 900px) { .points-page { flex-direction: column; } }
+@media (max-width: 680px) { .points-content { padding-top: 30px; } .points-summary, .points-reward-grid { grid-template-columns: 1fr; } .earn-list li { padding: 14px; } }
