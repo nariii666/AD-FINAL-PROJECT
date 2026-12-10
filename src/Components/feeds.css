@@ -1,0 +1,179 @@
+.notification-area {
+  position: fixed;
+  z-index: 40;
+  top: 84px;
+  right: 24px;
+}
+
+.notification-trigger {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #dfe7dd;
+  border-radius: 999px;
+  background: #fffefa;
+  padding: 7px 12px;
+  color: #53665b;
+  font-size: 12px;
+}
+
+.notification-trigger:hover,
+.notification-trigger:focus-visible {
+  border-color: #9cb49a;
+  color: #24744d;
+}
+
+.notification-count {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 999px;
+  background: #e9efe3;
+  color: #24744d;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.notification-panel {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(440px, calc(100vh - 100px));
+  overflow-y: auto;
+  border: 1px solid #e3e9e3;
+  border-radius: 16px;
+  background: #fffefa;
+  box-shadow: 0 16px 40px rgb(37 61 50 / 16%);
+  color: #282820;
+}
+
+.notification-panel-heading {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #eeece4;
+  background: #fffefa;
+  padding: 15px 17px;
+}
+
+.notification-panel-heading h2 {
+  margin: 0;
+  color: #253d32;
+  font-size: 15px;
+}
+
+.notification-close {
+  border: 0;
+  background: transparent;
+  color: #66756b;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.notification-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-entry {
+  display: flex;
+  gap: 11px;
+  border-bottom: 1px solid #f0f0e9;
+  padding: 14px 17px;
+}
+
+.notification-entry:last-child {
+  border-bottom: 0;
+}
+
+.notification-entry-icon {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf4e9;
+  color: #24744d;
+}
+
+.notification-entry-icon--swapped {
+  background: #f7ede4;
+  color: #a45e40;
+}
+
+.notification-entry p {
+  margin: 0;
+  color: #435247;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.notification-entry time {
+  display: block;
+  margin-top: 5px;
+  color: #899187;
+  font-size: 10px;
+}
+
+.notification-empty {
+  margin: 0;
+  padding: 24px 18px;
+  color: #778177;
+  font-size: 12px;
+  text-align: center;
+}
+
+.market-notification-toast {
+  position: fixed;
+  z-index: 30;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  max-width: calc(100vw - 24px);
+  align-items: center;
+  gap: 10px;
+  transform: translateX(-50%);
+  border: 1px solid #d7e5d2;
+  border-radius: 999px;
+  background: #fffefa;
+  padding: 11px 18px;
+  box-shadow: 0 8px 26px rgb(37 61 50 / 15%);
+  color: #435247;
+  font-size: 13px;
+}
+
+.market-notification-toast > span:first-child {
+  color: #24744d;
+}
+
+@media (max-width: 760px) {
+  .notification-trigger {
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 11px;
+  }
+
+  .notification-panel {
+    right: 0;
+  }
+
+  .notification-area {
+    top: 80px;
+    right: 12px;
+  }
+
+  .market-notification-toast {
+    top: 8px;
+    border-radius: 14px;
+    font-size: 12px;
+  }
+}

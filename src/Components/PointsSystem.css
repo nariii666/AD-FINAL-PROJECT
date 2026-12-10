@@ -1,0 +1,243 @@
+.points-page {
+  display: grid;
+  min-height: 100vh;
+  grid-template-columns: 230px minmax(0, 1fr);
+  background: #f7f8f5;
+}
+
+.points-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  border-right: 1px solid #e3e9e1;
+  background: #eef3ec;
+  padding: 28px 20px;
+}
+
+.points-sidebar .brand {
+  color: #244b34;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+
+.points-sidebar nav {
+  display: grid;
+  gap: 8px;
+}
+
+.points-sidebar nav a {
+  border-radius: 9px;
+  padding: 9px 10px;
+  color: #52675a;
+  text-decoration: none;
+}
+
+.points-sidebar nav a[aria-current="page"] {
+  background: #dde8dc;
+  color: #244b34;
+  font-weight: 700;
+}
+
+.points-sidebar button {
+  margin-top: auto;
+  border: 0;
+  background: transparent;
+  color: #52675a;
+  cursor: pointer;
+  text-align: left;
+}
+
+.points-content {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 42px clamp(20px, 4vw, 56px);
+}
+
+.points-header {
+  margin-bottom: 28px;
+}
+
+.points-header h1 {
+  margin: 4px 0 8px;
+  color: #203c2e;
+  font-size: clamp(30px, 4vw, 42px);
+}
+
+.points-header p:last-child {
+  color: #6a796e;
+}
+
+.points-eyebrow {
+  margin: 0;
+  color: #49805c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.points-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.points-card,
+.points-reward-card,
+.points-section {
+  border: 1px solid #e3e9e1;
+  border-radius: 16px;
+  background: white;
+  padding: 20px;
+}
+
+.points-card {
+  display: grid;
+  gap: 8px;
+  color: #738076;
+  font-size: 13px;
+}
+
+.points-card strong {
+  color: #244b34;
+  font-size: 30px;
+}
+
+.points-card-label {
+  color: #415a49;
+  font-weight: 700;
+}
+
+.points-total {
+  background: #eaf3e9;
+}
+
+.points-section {
+  margin-top: 20px;
+}
+
+.points-section h2 {
+  margin: 4px 0 18px;
+  color: #263d30;
+  font-size: 24px;
+}
+
+.points-reward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.points-reward-card {
+  padding: 16px;
+}
+
+.reward-star {
+  color: #d29a3d;
+}
+
+.points-reward-card h3 {
+  margin: 8px 0;
+  color: #304537;
+  font-size: 16px;
+}
+
+.points-reward-card p,
+.earn-list,
+.transaction-table {
+  color: #6a796e;
+  font-size: 14px;
+}
+
+.reward-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 18px;
+  color: #345b41;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reward-action button {
+  border: 0;
+  border-radius: 9px;
+  background: #28714a;
+  padding: 8px 12px;
+  color: white;
+  font-weight: 700;
+}
+
+.reward-action button:disabled {
+  background: #dce5dc;
+  color: #839087;
+  cursor: not-allowed;
+}
+
+.earn-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.earn-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  border-bottom: 1px solid #edf0ec;
+  padding: 12px 0;
+}
+
+.earn-list li:last-child {
+  border-bottom: 0;
+}
+
+.earn-list strong {
+  color: #34734b;
+}
+
+.transaction-scroll {
+  overflow-x: auto;
+}
+
+.transaction-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.transaction-table th,
+.transaction-table td {
+  border-bottom: 1px solid #edf0ec;
+  padding: 12px 10px;
+  white-space: nowrap;
+}
+
+.transaction-table th {
+  color: #435b4a;
+  font-size: 12px;
+}
+
+.points-earned {
+  color: #28714a;
+  font-weight: 700;
+}
+
+.points-used {
+  color: #a45b4b;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .points-page {
+    grid-template-columns: 1fr;
+  }
+
+  .points-summary {
+    grid-template-columns: 1fr;
+  }
+}
