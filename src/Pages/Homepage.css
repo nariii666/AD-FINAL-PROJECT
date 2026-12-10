@@ -1,0 +1,249 @@
+.home-page {
+  min-height: 100vh;
+  background: #f7f8f5;
+  color: #263b32;
+}
+
+.home-header {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #e8eee8;
+  background: #fff;
+  padding: 14px max(5vw, calc((100vw - 1180px) / 2));
+}
+
+.home-brand {
+  color: #236043;
+  font-size: 23px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.home-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  font-size: 14px;
+}
+
+.home-nav a,
+.home-actions a {
+  color: #496052;
+  text-decoration: none;
+}
+
+.home-nav a:hover,
+.home-actions a:hover {
+  color: #16704b;
+}
+
+.home-account-name {
+  color: #526357;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.home-logout {
+  border: 1px solid #dce5dc;
+  border-radius: 999px;
+  background: white;
+  padding: 9px 13px;
+  color: #496052;
+  font-size: 13px;
+}
+
+.home-logout:hover {
+  border-color: #9cb49a;
+  color: #16704b;
+}
+
+.home-nav .home-join,
+.home-actions .home-primary {
+  border-radius: 999px;
+  background: #24744d;
+  padding: 10px 16px;
+  color: white;
+  font-weight: 700;
+}
+
+.home-hero {
+  background: linear-gradient(135deg, #eaf2e6, #f8f4e8);
+  padding: 76px max(6vw, calc((100vw - 1120px) / 2));
+}
+
+.home-hero-inner {
+  max-width: 760px;
+}
+
+.home-eyebrow {
+  color: #4b7e5d;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.home-hero h1 {
+  margin: 12px 0;
+  font-size: clamp(2.5rem, 6vw, 4.7rem);
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+}
+
+.home-hero p {
+  max-width: 620px;
+  color: #5b6d60;
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.home-search {
+  display: flex;
+  max-width: 600px;
+  gap: 9px;
+  margin-top: 26px;
+}
+
+.home-search input,
+.home-filter select {
+  min-width: 0;
+  border: 1px solid #dce5dc;
+  border-radius: 12px;
+  background: white;
+  padding: 12px 14px;
+}
+
+.home-search input {
+  flex: 1;
+}
+
+.home-search button,
+.home-item-card a,
+.home-share a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: #24744d;
+  padding: 12px 16px;
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-content {
+  max-width: 1180px;
+  margin: auto;
+  padding: 50px 24px;
+}
+
+.home-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.home-section-heading h2 {
+  margin: 6px 0 0;
+  font-size: 30px;
+}
+
+.home-filter {
+  display: grid;
+  gap: 6px;
+  color: #526357;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.home-item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.home-item-card {
+  overflow: hidden;
+  border: 1px solid #e5ebe4;
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 7px 25px #1f3a2b0b;
+}
+
+.home-item-art {
+  position: relative;
+  display: grid;
+  min-height: 170px;
+  place-items: center;
+  background: linear-gradient(135deg, #e3f0e2, #f6eddc);
+  font-size: 64px;
+}
+
+.home-swap-success {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  border-radius: 999px;
+  background: #24744d;
+  padding: 7px 11px;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.home-item-copy {
+  padding: 17px;
+}
+
+.home-item-copy h3 {
+  margin: 7px 0;
+}
+
+.home-item-copy p {
+  color: #657369;
+  font-size: 14px;
+}
+
+.home-item-card a {
+  margin-top: 8px;
+}
+
+.home-share {
+  margin-top: 45px;
+  border-radius: 20px;
+  background: #e9f1e7;
+  padding: 28px;
+}
+
+.home-footer {
+  padding: 24px;
+  border-top: 1px solid #e5ebe4;
+  color: #748176;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .home-header {
+    align-items: flex-start;
+  }
+
+  .home-nav {
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .home-hero {
+    padding-top: 55px;
+    padding-bottom: 55px;
+  }
+}
