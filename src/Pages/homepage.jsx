@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import listings from "../listings.js";
+import seedListings from "../listings.js";
 import "./Homepage.css";
 
-const categories = ["All items", ...new Set(listings.map((item) => item.category))];
-
 export default function SwaporaHome({
+  items = seedListings,
   transactions = [],
   username = "",
   isAuthenticated = false,
@@ -13,19 +12,21 @@ export default function SwaporaHome({
 }) {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All items");
+  const categories = ["All items", ...new Set(items.map((item) => item.category))];
 
-  const filteredListings = listings.filter((item) => {
+  const availableListings = items.filter((item) => item.status !== "swapped");
+  const filteredListings = availableListings.filter((item) => {
     const matchesCategory =
       selectedCategory === "All items" || item.category === selectedCategory;
-    const matchesSearch = `${item.name} ${item.category} ${item.location} ${item.owner}`
+    const matchesSearch = `${item.name} ${item.category} ${item.location} ${item.owner} ${item.description || ""} ${(item.wantedInExchange || []).join(" ")}`
       .toLowerCase()
-      .includes(search.toLowerCase());
+      .includes(search.trim().toLowerCase());
     return matchesCategory && matchesSearch;
   });
   const swappedListings = new Set(
     transactions
       .filter((transaction) => transaction.type === "swapped")
-      .map((transaction) => `${transaction.itemName}\u0000${transaction.seller}`),
+      .map((transaction) => String(transaction.itemId)),
   );
 
   function scrollToItems(event) {
@@ -112,8 +113,16 @@ export default function SwaporaHome({
               {filteredListings.map((item) => (
                 <li className="home-item-card" key={item.id}>
                   <div className="home-item-art">
-                    <span aria-hidden="true">{item.emoji}</span>
-                    {swappedListings.has(`${item.name}\u0000${item.owner}`) && (
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.photoDescription || item.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span aria-hidden="true">{item.emoji}</span>
+                    )}
+                    {(item.status === "swapped" || swappedListings.has(String(item.id))) && (
                       <span className="home-swap-success" role="status">
                         Successfully swapped
                       </span>

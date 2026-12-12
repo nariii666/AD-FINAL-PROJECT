@@ -40,3 +40,8 @@ a {
 a {
   color: inherit;
 }
+
+:where(a, button, input, textarea, select, summary):focus-visible {
+  outline: 3px solid #78a982;
+  outline-offset: 3px;
+}

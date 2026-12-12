@@ -232,6 +232,12 @@
   font-weight: 700;
 }
 
+.points-storage-error {
+  margin-top: 16px;
+  color: #a33a32;
+  font-weight: 700;
+}
+
 @media (max-width: 900px) {
   .points-page {
     grid-template-columns: 1fr;

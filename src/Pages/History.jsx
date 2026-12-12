@@ -1,12 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Sidebar from "../Components/Sidebar";
 import { Link } from "react-router-dom";
 import "./History.css";
 
-const WEEK_IN_MS = 7 * 24 * 60 * 60 * 1000;
 const filters = [
-  { value: "all", label: "All" },
-  { value: "swapped", label: "Swapped" },
+  { value: "all", label: "All time" },
+  { value: "7", label: "Past 7 days" },
+  { value: "30", label: "Past 30 days" },
 ];
 
 function formatCompletedAt(value) {
@@ -16,28 +16,30 @@ function formatCompletedAt(value) {
   }).format(new Date(value));
 }
 
-export default function History({ transactions }) {
+export default function History({ transactions = [] }) {
   const [activeFilter, setActiveFilter] = useState("all");
-  const now = Date.now();
+  const [now, setNow] = useState(Date.now);
 
-  const recentTransactions = useMemo(
-    () =>
-      transactions
-        .filter((transaction) => {
-          const completedAt = Date.parse(transaction.completedAt);
-          return completedAt >= now - WEEK_IN_MS && completedAt <= now;
-        })
-        .sort(
-          (first, second) =>
-            Date.parse(second.completedAt) - Date.parse(first.completedAt),
-        ),
-    [transactions, now],
-  );
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
-  const visibleTransactions =
-    activeFilter === "all"
-      ? recentTransactions
-      : recentTransactions.filter((transaction) => transaction.type === activeFilter);
+  const visibleTransactions = useMemo(() => {
+    const cutoff =
+      activeFilter === "all"
+        ? Number.NEGATIVE_INFINITY
+        : now - Number(activeFilter) * 24 * 60 * 60 * 1000;
+    return transactions
+      .filter((transaction) => {
+        const completedAt = Date.parse(transaction.completedAt);
+        return Number.isFinite(completedAt) && completedAt >= cutoff && completedAt <= now;
+      })
+      .sort(
+        (first, second) =>
+          Date.parse(second.completedAt) - Date.parse(first.completedAt),
+      );
+  }, [transactions, activeFilter, now]);
 
   return (
     <div className="history-page">
@@ -46,16 +48,16 @@ export default function History({ transactions }) {
         <header className="history-header">
           <p className="history-eyebrow">Your Swapora activity</p>
           <h1>Item history</h1>
-          <p>Items you swapped in the last 7 days.</p>
+          <p>Review all your completed exchanges or narrow the list by date.</p>
         </header>
 
         <section className="history-panel" aria-labelledby="history-list-heading">
           <div className="history-panel-heading">
             <div>
               <h2 id="history-list-heading">Recent transactions</h2>
-              <p>{recentTransactions.length} {recentTransactions.length === 1 ? "item" : "items"} in the past week</p>
+              <p>{visibleTransactions.length} {visibleTransactions.length === 1 ? "transaction" : "transactions"} shown</p>
             </div>
-            <div className="history-filters" aria-label="Filter transaction history">
+            <div className="history-filters" role="group" aria-label="Filter transaction history by date">
               {filters.map((filter) => (
                 <button
                   aria-pressed={activeFilter === filter.value}
@@ -101,10 +103,11 @@ export default function History({ transactions }) {
           ) : (
             <div className="history-empty" role="status">
               <span aria-hidden="true">◷</span>
-              <h3>No completed items this week</h3>
+              <h3>{transactions.length ? "No transactions in this period" : "No completed swaps yet"}</h3>
               <p>
-                When you record an item as swapped from the marketplace, it will
-                appear here for 7 days.
+                {transactions.length
+                  ? "Choose a wider date range to view older swaps."
+                  : "When you complete a swap, it will appear here."}
               </p>
               <Link to="/marketplace">Go to the marketplace</Link>
             </div>

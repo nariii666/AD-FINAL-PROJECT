@@ -1,16 +1,26 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { readTransactionHistory } from "../transactionHistory";
 import "./PointsSystem.css";
 
-const POINTS_STORAGE_KEY = "swapora-reward-redemptions";
+const POINTS_STORAGE_PREFIX = "swapora-reward-redemptions:";
 const POINTS_PER_SWAP = 50;
 
-function readRedemptions() {
+function readRedemptions(storageKey) {
   try {
-    const saved = JSON.parse(localStorage.getItem(POINTS_STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
-  } catch {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    return Array.isArray(saved)
+      ? saved.filter(
+          (entry) =>
+            entry &&
+            typeof entry.id === "string" &&
+            typeof entry.name === "string" &&
+            Number.isFinite(Number(entry.cost)) &&
+            typeof entry.redeemedAt === "string" &&
+            !Number.isNaN(Date.parse(entry.redeemedAt)),
+        )
+      : [];
+  } catch (error) {
+    console.error("Could not load Swapora reward redemptions.", error);
     return [];
   }
 }
@@ -22,13 +32,21 @@ function formatCompletedAt(value) {
   }).format(new Date(value));
 }
 
-export default function PointSystem({ onLogout }) {
-  const transactions = readTransactionHistory();
-  const [redemptions, setRedemptions] = useState(readRedemptions);
+export default function PointSystem({ onLogout, transactions = [] }) {
+  const username = localStorage.getItem("swapora-user") || "seller";
+  const storageKey = `${POINTS_STORAGE_PREFIX}${encodeURIComponent(username.trim().toLowerCase())}`;
+  const [redemptions, setRedemptions] = useState(() => readRedemptions(storageKey));
+  const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(POINTS_STORAGE_KEY, JSON.stringify(redemptions));
-  }, [redemptions]);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(redemptions));
+      setStorageError(false);
+    } catch (error) {
+      console.error("Could not save Swapora reward redemptions.", error);
+      setStorageError(true);
+    }
+  }, [redemptions, storageKey]);
 
   const earnedPoints = transactions.length * POINTS_PER_SWAP;
   const usedPoints = redemptions.reduce(
@@ -154,6 +172,11 @@ export default function PointSystem({ onLogout }) {
             <p>No points activity yet. Complete a swap to start earning.</p>
           )}
         </section>
+        {storageError && (
+          <p className="points-storage-error" role="alert">
+            Reward history could not be saved in this browser.
+          </p>
+        )}
       </section>
     </main>
   );

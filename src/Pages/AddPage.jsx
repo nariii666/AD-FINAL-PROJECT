@@ -1,79 +1,28 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useMarketplace } from "../MarketplaceContext";
 import "./addpage.css";
-
-const startingProducts = [
-  {
-    id: 1,
-    name: "Handmade ceramic mug",
-    category: "Home & Living",
-    description:
-      "A one of a kind, hand-glazed mug made for slow mornings. Local pickup or delivery available.",
-    seller: "Mia Santos",
-    location: "Quezon City",
-    emoji: "☕",
-    color: "peach",
-    comments: [
-      {
-        id: 11,
-        author: "Paolo R.",
-        text: "The glaze is so pretty! Is this microwave safe?",
-        replies: [
-          {
-            id: 12,
-            author: "Mia Santos",
-            text: "Yes, it is microwave and dishwasher safe!",
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 2,
-    name: "Everyday canvas tote",
-    category: "Bags & Accessories",
-    description:
-      "Sturdy canvas tote with an inside pocket. Fits your daily essentials, books, and market finds.",
-    seller: "Theo Garcia",
-    location: "Makati City",
-    emoji: "👜",
-    color: "sage",
-    comments: [],
-  },
-  {
-    id: 3,
-    name: "Golden hour plant set",
-    category: "Plants & Garden",
-    description:
-      "Two easy-care indoor plants in handmade pots. Great for a bright desk or windowsill.",
-    seller: "Nina Flores",
-    location: "Pasig City",
-    emoji: "🪴",
-    color: "lavender",
-    comments: [
-      {
-        id: 31,
-        author: "Lara D.",
-        text: "Can I get these delivered this weekend?",
-        replies: [],
-      },
-    ],
-  },
-];
 
 export default function AddPage({
   username = "seller",
   onLogout,
   onRecordTransaction,
+  onSwapRequest,
   onItemPosted,
   completedItems = {},
 }) {
-  const [products, setProducts] = useState(startingProducts);
+  const {
+    listings: products,
+    addListing,
+    addComment: addListingComment,
+    addReply: addListingReply,
+  } = useMarketplace();
   const [query, setQuery] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState({});
   const [replyDrafts, setReplyDrafts] = useState({});
   const [photoPreview, setPhotoPreview] = useState("");
+  const [photoError, setPhotoError] = useState("");
 
   function updateDraft(setter, key, value) {
     setter((current) => ({ ...current, [key]: value }));
@@ -83,19 +32,12 @@ export default function AddPage({
     event.preventDefault();
     const text = commentDrafts[productId]?.trim();
     if (!text) return;
-    setProducts((current) =>
-      current.map((product) =>
-        product.id === productId
-          ? {
-              ...product,
-              comments: [
-                ...product.comments,
-                { id: Date.now(), author: username, text, replies: [] },
-              ],
-            }
-          : product,
-      ),
-    );
+    addListingComment(productId, {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      author: username,
+      text,
+      replies: [],
+    });
     updateDraft(setCommentDrafts, productId, "");
   }
 
@@ -104,55 +46,65 @@ export default function AddPage({
     const key = `${productId}-${commentId}`;
     const text = replyDrafts[key]?.trim();
     if (!text) return;
-    setProducts((current) =>
-      current.map((product) =>
-        product.id !== productId
-          ? product
-          : {
-              ...product,
-              comments: product.comments.map((comment) =>
-                comment.id !== commentId
-                  ? comment
-                  : {
-                      ...comment,
-                      replies: [
-                        ...comment.replies,
-                        { id: Date.now(), author: username, text },
-                      ],
-                    },
-              ),
-            },
-      ),
-    );
+    addListingReply(productId, commentId, {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      author: username,
+      text,
+    });
     updateDraft(setReplyDrafts, key, "");
   }
 
   function createProduct(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const name = form.get("product-name").trim();
+    const name = String(form.get("product-name") || "").trim();
     if (!name) return;
     const product = {
-      id: Date.now(),
+      id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
-      category: form.get("product-category"),
+      category: String(form.get("product-category") || "Other"),
       description:
-        form.get("product-description").trim() ||
+        String(form.get("product-description") || "").trim() ||
         "Message the seller for more details.",
+      owner: username,
       seller: username,
       location: "Philippines",
       emoji: "✨",
       color: "peach",
       imageUrl: photoPreview,
-      photoDescription: form.get("photo-description").trim(),
+      photoDescription: String(form.get("photo-description") || "").trim(),
       comments: [],
     };
-    setProducts((current) => [product, ...current]);
+    addListing(product);
     onItemPosted?.(product);
     event.currentTarget.reset();
     setPhotoPreview("");
+    setPhotoError("");
     setShowForm(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handlePhotoChange(event) {
+    const file = event.target.files?.[0];
+    setPhotoError("");
+    if (!file) {
+      setPhotoPreview("");
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Choose an image file.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setPhotoError("Choose an image smaller than 1 MB so it can be saved in this browser.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setPhotoPreview(String(reader.result || ""));
+    reader.onerror = () => setPhotoError("The selected image could not be read.");
+    reader.readAsDataURL(file);
   }
 
   const visibleProducts = products.filter((product) =>
@@ -260,14 +212,9 @@ export default function AddPage({
                   name="product-photo"
                   type="file"
                   accept="image/*"
-                  onChange={(event) =>
-                    setPhotoPreview(
-                      event.target.files?.[0]
-                        ? URL.createObjectURL(event.target.files[0])
-                        : "",
-                    )
-                  }
+                  onChange={handlePhotoChange}
                 />
+                {photoError && <p className="photo-error" role="alert">{photoError}</p>}
                 <label htmlFor="photo-description">
                   Photo description{" "}
                   <span>(helps people using screen readers)</span>
@@ -356,8 +303,22 @@ export default function AddPage({
                     </div>
                     <div className="product-title-row">
                       <h3>{product.name}</h3>
-                      <button className="available-for-swap" type="button">
-                        Available for swap
+                      <button
+                        className="available-for-swap"
+                        type="button"
+                        onClick={() => onSwapRequest?.(product)}
+                        aria-label={`Request to swap ${product.name} with ${product.seller}`}
+                        disabled={
+                          !onSwapRequest ||
+                          product.status !== "available" ||
+                          product.owner.trim().toLowerCase() === username.trim().toLowerCase()
+                        }
+                      >
+                        {product.status !== "available"
+                          ? "Swapped"
+                          : product.owner.trim().toLowerCase() === username.trim().toLowerCase()
+                            ? "Your listing"
+                            : "Available for swap"}
                       </button>
                     </div>
                     <p className="product-description">{product.description}</p>
@@ -368,7 +329,11 @@ export default function AddPage({
                       </span>
                       <span className="local-tag">✦ Local seller</span>
                     </div>
-                    {completedItems[String(product.id)] ? (
+                    {product.status === "swapped" ? (
+                      <p className="transaction-recorded" role="status">
+                        This listing is no longer available.
+                      </p>
+                    ) : completedItems[String(product.id)] ? (
                       <p className="transaction-recorded" role="status">
                         Recorded as {completedItems[String(product.id)]}.
                       </p>

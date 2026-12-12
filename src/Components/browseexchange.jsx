@@ -1,81 +1,17 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import Swap from "./swap";
+import { useMarketplace } from "../MarketplaceContext";
 
-const initialPosts = [
-  {
-    id: 1,
-    owner: "Mia Santos",
-    initials: "MS",
-    exchangeStatus: "available",
-    posted: "15 minutes ago",
-    category: "Home & Kitchen",
-    title: "A little upgrade for your kitchen?",
-    about:
-      "I’m giving my gently used ceramic dinnerware set a new home. It has four plates and bowls, is in great condition, and is ready for its next meal.",
-    item: "Ceramic dinnerware set",
-    condition: "Very good",
-    location: "Kalibo, Aklan",
-    lookingFor: ["Indoor plants", "Cookbooks", "Open to offers"],
-    emoji: "🍽️",
-    color: "from-rose-100 to-orange-100",
-    comments: [
-      { id: 1, author: "Jamie Lee", initials: "JL", text: "These are lovely! Are all four bowls included?" },
-    ],
-  },
-  {
-    id: 2,
-    owner: "Noah Reyes",
-    initials: "NR",
-    exchangeStatus: "available",
-    posted: "1 hour ago",
-    category: "Books",
-    title: "Help these books find a new shelf",
-    about:
-      "Finished reading these favorites and would love to pass them on. They’re clean, complete, and perfect for a weekend read.",
-    item: "Three contemporary novels",
-    condition: "Good",
-    location: "New Washington, Aklan",
-    lookingFor: ["Puzzles", "Board games", "Open to offers"],
-    emoji: "📚",
-    color: "from-sky-100 to-indigo-100",
-    comments: [],
-  },
-  {
-    id: 3,
-    owner: "Ava Cruz",
-    initials: "AC",
-    exchangeStatus: "available",
-    posted: "Yesterday",
-    category: "Gardening",
-    title: "Cuttings ready to grow in a new home",
-    about:
-      "I have a few healthy pothos cuttings from my plant. They’re easy to care for and a cheerful way to add some green to your space.",
-    item: "Pothos plant cuttings",
-    condition: "Healthy",
-    location: "Estancia, Aklan",
-    lookingFor: ["Small pots", "Herb seeds", "Open to offers"],
-    emoji: "🪴",
-    color: "from-emerald-100 to-lime-100",
-    comments: [
-      { id: 1, author: "Sam Rivera", initials: "SR", text: "I have a couple of small terracotta pots to swap!" },
-      { id: 2, author: "Ava Cruz", initials: "AC", text: "That sounds perfect. Let’s work out a swap." },
-    ],
-  },
-];
-
-export default function ExchangeRequestPage() {
-  const [posts, setPosts] = useState(initialPosts);
+export default function ExchangeRequestPage({ onSwapRequest, username = "You" }) {
+  const { listings, addComment } = useMarketplace();
   const [search, setSearch] = useState("");
   const [commentDrafts, setCommentDrafts] = useState({});
 
-  const availablePosts = posts.filter(
-    (post) => post.exchangeStatus === "available",
-  );
+  const availablePosts = listings.filter((post) => post.status === "available");
   const filteredPosts = availablePosts.filter((post) =>
     `${post.title} ${post.item} ${post.category} ${post.about}`
       .toLowerCase()
-      .includes(search.toLowerCase()),
+      .includes(search.trim().toLowerCase()),
   );
 
   const handleCommentChange = (postId, value) => {
@@ -87,19 +23,18 @@ export default function ExchangeRequestPage() {
     const text = (commentDrafts[postId] || "").trim();
     if (!text) return;
 
-    setPosts((currentPosts) =>
-      currentPosts.map((post) =>
-        post.id === postId
-          ? {
-              ...post,
-              comments: [
-                ...post.comments,
-                { id: `${Date.now()}`, author: "You", initials: "YO", text },
-              ],
-            }
-          : post,
-      ),
-    );
+    addComment(postId, {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      author: username,
+      initials: username
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase(),
+      text,
+      replies: [],
+    });
     setCommentDrafts((drafts) => ({ ...drafts, [postId]: "" }));
   };
 
@@ -116,6 +51,7 @@ export default function ExchangeRequestPage() {
             <Link className="hidden hover:text-emerald-700 sm:inline" to="/marketplace">Marketplace</Link>
             <Link className="hidden hover:text-emerald-700 sm:inline" to="/account/profile">Profile</Link>
             <Link className="hidden hover:text-emerald-700 sm:inline" to="/account/history">History</Link>
+            <Link className="hidden hover:text-emerald-700 sm:inline" to="/inbox">Inbox</Link>
           </nav>
           <a
             href="#feed"
@@ -147,7 +83,6 @@ export default function ExchangeRequestPage() {
 
       <div id="feed" className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_290px] lg:py-10">
         <section aria-labelledby="feed-heading">
-          <Swap />
           <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-emerald-700">From your community</p>
@@ -186,8 +121,16 @@ export default function ExchangeRequestPage() {
                   <p className="mt-2 leading-relaxed text-slate-600">{post.about}</p>
 
                   <div className="mt-5 grid overflow-hidden rounded-xl border border-slate-200 sm:grid-cols-[180px_1fr]">
-                    <div className={`flex min-h-40 items-center justify-center bg-gradient-to-br ${post.color}`}>
-                      <span className="text-7xl" role="img" aria-label={post.item}>{post.emoji}</span>
+                    <div className={`flex min-h-40 items-center justify-center bg-gradient-to-br ${post.feedColor}`}>
+                      {post.imageUrl ? (
+                        <img
+                          src={post.imageUrl}
+                          alt={post.photoDescription || post.item}
+                          className="h-full min-h-40 w-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-7xl" role="img" aria-label={post.item}>{post.emoji}</span>
+                      )}
                     </div>
                     <div className="p-4 sm:p-5">
                       <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Item being shared</p>
@@ -204,6 +147,28 @@ export default function ExchangeRequestPage() {
                         </div>
                       </div>
                     </div>
+                  </div>
+
+                  <div className="mt-4 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSwapRequest?.({
+                          name: post.item,
+                          seller: post.owner,
+                        })
+                      }
+                      className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
+                      aria-label={`Chat with ${post.owner} about swapping ${post.item}`}
+                      disabled={
+                        !onSwapRequest ||
+                        post.owner.trim().toLowerCase() === username.trim().toLowerCase()
+                      }
+                    >
+                      {post.owner.trim().toLowerCase() === username.trim().toLowerCase()
+                        ? "Your listing"
+                        : "Available for swap"}
+                    </button>
                   </div>
 
                   <section className="mt-5 border-t border-slate-100 pt-4" aria-label={`Comments on ${post.item}`}>

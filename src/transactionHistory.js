@@ -1,4 +1,8 @@
-const STORAGE_KEY = "swapora-item-history";
+const LEGACY_STORAGE_KEY = "swapora-item-history";
+
+function storageKey(username = "seller") {
+  return `swapora-item-history:${encodeURIComponent(username.trim().toLowerCase() || "seller")}`;
+}
 
 function isValidTransaction(value) {
   return (
@@ -14,9 +18,13 @@ function isValidTransaction(value) {
   );
 }
 
-export function readTransactionHistory() {
+export function readTransactionHistory(username = "seller") {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored =
+      localStorage.getItem(storageKey(username)) ||
+      (username.toLowerCase() === "seller"
+        ? localStorage.getItem(LEGACY_STORAGE_KEY)
+        : null);
     if (!stored) return [];
 
     const records = JSON.parse(stored);
@@ -35,6 +43,12 @@ export function readTransactionHistory() {
   }
 }
 
-export function saveTransactionHistory(records) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+export function saveTransactionHistory(records, username = "seller") {
+  try {
+    localStorage.setItem(storageKey(username), JSON.stringify(records));
+    return true;
+  } catch (error) {
+    console.error("Could not save Swapora item history.", error);
+    return false;
+  }
 }

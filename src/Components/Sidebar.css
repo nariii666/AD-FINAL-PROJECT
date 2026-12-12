@@ -1,0 +1,57 @@
+.account-sidebar {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  border-right: 1px solid #e3e9e1;
+  background: #fffefa;
+  padding: 28px 22px;
+}
+
+.account-sidebar-brand {
+  color: #253d32;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  text-decoration: none;
+}
+
+.account-sidebar-nav {
+  display: grid;
+  gap: 6px;
+  margin-top: 34px;
+}
+
+.account-sidebar-nav a {
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: #66756b;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.account-sidebar-nav a:hover,
+.account-sidebar-nav a.is-active {
+  background: #edf4e9;
+  color: #24744d;
+}
+
+.account-sidebar-logout {
+  margin-top: auto;
+  border: 0;
+  background: transparent;
+  padding: 10px 12px;
+  color: #7a8177;
+  text-align: left;
+}
+
+@media (max-width: 760px) {
+  .account-sidebar {
+    min-height: auto;
+  }
+
+  .account-sidebar-nav {
+    grid-template-columns: repeat(5, max-content);
+    overflow-x: auto;
+  }
+}

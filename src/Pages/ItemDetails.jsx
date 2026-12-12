@@ -1,9 +1,28 @@
-import { Link, useParams } from "react-router-dom";
-import listings from "../listings.js";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useMarketplace } from "../MarketplaceContext";
 
-export default function ItemDetails() {
+export default function ItemDetails({ onSwapRequest }) {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { listings } = useMarketplace();
   const item = listings.find((listing) => listing.id === id);
+
+  function handleSwapRequest() {
+    if (onSwapRequest) {
+      onSwapRequest({
+        name: item.name,
+        seller: item.owner,
+      });
+      return;
+    }
+    navigate(`/account/profile/${encodeURIComponent(item.owner)}`, {
+      state: {
+        swapRequested: true,
+        itemName: item.name,
+        owner: item.owner,
+      },
+    });
+  }
 
   if (!item) {
     return (
@@ -38,8 +57,16 @@ export default function ItemDetails() {
 
         <article className="grid gap-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2 md:p-8">
           <section aria-label="Item photos">
-            <div className="grid min-h-72 place-items-center rounded-2xl bg-gradient-to-br from-emerald-100 to-amber-100 text-8xl" role="img" aria-label={item.name}>
-              {item.emoji}
+            <div className="grid min-h-72 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-100 to-amber-100 text-8xl">
+              {item.imageUrl ? (
+                <img
+                  src={item.imageUrl}
+                  alt={item.photoDescription || item.name}
+                  className="h-full min-h-72 w-full object-cover"
+                />
+              ) : (
+                <span role="img" aria-label={item.name}>{item.emoji}</span>
+              )}
             </div>
             <div className="mt-3 flex gap-2" aria-label="More item photos">
               {item.images.slice(1).map((image, index) => (
@@ -71,8 +98,23 @@ export default function ItemDetails() {
             </ul>
 
             <div className="mt-7 flex flex-wrap gap-3">
-              <button className="rounded-xl bg-emerald-700 px-5 py-3 font-semibold text-white hover:bg-emerald-800" type="button">
-                Available for swap
+              <button
+                className="rounded-xl bg-emerald-700 px-5 py-3 font-semibold text-white hover:bg-emerald-800"
+                type="button"
+                onClick={handleSwapRequest}
+                aria-label={`Request to swap ${item.name} with ${item.owner}`}
+                disabled={
+                  item.status !== "available" ||
+                  item.owner.trim().toLowerCase() ===
+                    (localStorage.getItem("swapora-user") || "seller").trim().toLowerCase()
+                }
+              >
+                {item.status !== "available"
+                  ? "Already swapped"
+                  : item.owner.trim().toLowerCase() ===
+                    (localStorage.getItem("swapora-user") || "seller").trim().toLowerCase()
+                    ? "Your listing"
+                    : "Available for swap"}
               </button>
               <Link className="rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50" to="/marketplace">
                 Explore more items
