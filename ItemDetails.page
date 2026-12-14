@@ -1,0 +1,99 @@
+import React from "react";
+import "./ItemDetails.css";
+
+const sampleItem = {
+  name: "Camera",
+  description:
+    "A fully working 35mm film camera with a clear lens and original strap. Great for beginners or anyone who enjoys shooting on film. Includes a protective case; film is not included.",
+  condition: "Good",
+  category: "Electronics & Photography",
+  location: "Estancia, Kalibo, Aklan",
+  owner: {
+    name: "Mika Santos",
+    initials: "MS",
+    since: "Member since 2024",
+    rating: "4.9",
+  },
+  image: "",
+  imageAlt: "Vintage film camera",
+  posted: "Posted 2 days ago",
+};
+
+export default function ItemDetails({
+  item = sampleItem,
+  onRequestExchange = () => {},
+  onContactOwner = () => {},
+  onReport = () => {},
+  onBack = () => {},
+}) {
+  const owner = item.owner || sampleItem.owner;
+
+  return (
+    <main className="item-details-page">
+      <div className="item-details-container">
+        <button className="item-back-button" type="button" onClick={onBack}>
+          <span aria-hidden="true">←</span> Back to items
+        </button>
+
+        <div className="item-details-layout">
+          <section className="item-gallery" aria-label="Product image">
+            {item.image ? (
+              <img className="item-photo" src={item.image} alt={item.imageAlt || item.name} />
+            ) : (
+              <div className="item-photo-placeholder" role="img" aria-label={item.imageAlt || item.name}>
+                <span aria-hidden="true">📷</span>
+                <p>Item photo</p>
+              </div>
+            )}
+            <span className="item-photo-count">1 / 1</span>
+          </section>
+
+          <section className="item-information" aria-labelledby="item-title">
+            <div className="item-title-row">
+              <div>
+                <p className="item-eyebrow">Available for exchange</p>
+                <h1 id="item-title">{item.name}</h1>
+              </div>
+              <span className="item-condition-badge">{item.condition}</span>
+            </div>
+            <p className="item-posted">{item.posted}</p>
+
+            <div className="item-details-block">
+              <h2>Description &amp; usage</h2>
+              <p>{item.description}</p>
+            </div>
+
+            <dl className="item-facts">
+              <div><dt>Condition</dt><dd>{item.condition}</dd></div>
+              <div><dt>Category</dt><dd>{item.category}</dd></div>
+              <div><dt>Location</dt><dd><span aria-hidden="true">⌖ </span>{item.location}</dd></div>
+            </dl>
+
+            <section className="item-owner-card" aria-labelledby="item-owner-title">
+              <div className="item-owner-avatar" aria-hidden="true">{owner.initials}</div>
+              <div className="item-owner-copy">
+                <p id="item-owner-title" className="item-owner-label">Item owner</p>
+                <strong>{owner.name}</strong>
+                <span>{owner.since}</span>
+              </div>
+              <span className="item-owner-rating" aria-label={`${owner.rating} out of 5 stars`}>★ {owner.rating}</span>
+            </section>
+
+            <div className="item-actions">
+              <button className="item-action-primary" type="button" onClick={() => onRequestExchange(item)}>
+                Request exchange
+              </button>
+              <button className="item-action-secondary" type="button" onClick={() => onContactOwner(owner, item)}>
+                Contact owner
+              </button>
+              <button className="item-report-button" type="button" onClick={() => onReport(item)}>
+                Report owner or item
+              </button>
+            </div>
+            <p className="item-safety-note">Keep conversations and exchange arrangements respectful and safe.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}
