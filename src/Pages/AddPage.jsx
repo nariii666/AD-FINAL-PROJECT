@@ -3,6 +3,8 @@ import { useMarketplace } from "../MarketplaceContext";
 import Sidebar from "../Components/Sidebar";
 import "./addpage.css";
 
+const supportedImageTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+
 export default function AddPage({
   username = "seller",
   userId,
@@ -13,6 +15,7 @@ export default function AddPage({
   const {
     listings: products,
     addListing,
+    updateListing,
     addComment: addListingComment,
     addReply: addListingReply,
     deleteListing,
@@ -26,6 +29,11 @@ export default function AddPage({
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoError, setPhotoError] = useState("");
   const [componentError, setComponentError] = useState("");
+  const [editingListingId, setEditingListingId] = useState(null);
+  const [editDescription, setEditDescription] = useState("");
+  const [editImage, setEditImage] = useState("");
+  const [editPhotoDescription, setEditPhotoDescription] = useState("");
+  const [editPhotoError, setEditPhotoError] = useState("");
 
   function isOwnedByCurrentUser(record) {
     const ownsById =
@@ -73,6 +81,50 @@ export default function AddPage({
     if (!window.confirm("Delete this post? This action cannot be undone.")) return;
     try {
       await deleteListing(productId);
+      setComponentError("");
+    } catch (error) {
+      setComponentError(error.message);
+    }
+  }
+
+  function beginEdit(product) {
+    setEditingListingId(product.id);
+    setEditDescription(product.description || "");
+    setEditImage(product.imageUrl || "");
+    setEditPhotoDescription(product.photoDescription || "");
+    setEditPhotoError("");
+    setComponentError("");
+  }
+
+  function handleEditPhotoChange(event) {
+    const file = event.target.files?.[0];
+    setEditPhotoError("");
+    if (!file) return;
+    if (!supportedImageTypes.includes(file.type)) {
+      setEditPhotoError("Choose a PNG, JPEG, WebP, or GIF image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 700 * 1024) {
+      setEditPhotoError("Choose an image smaller than 700 KB.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setEditImage(String(reader.result || ""));
+    reader.onerror = () => setEditPhotoError("The selected image could not be read.");
+    reader.readAsDataURL(file);
+  }
+
+  async function saveListingEdit(event, product) {
+    event.preventDefault();
+    try {
+      await updateListing(product.id, {
+        description: editDescription.trim(),
+        image: editImage,
+        photoDescription: editPhotoDescription.trim(),
+      });
+      setEditingListingId(null);
       setComponentError("");
     } catch (error) {
       setComponentError(error.message);
@@ -141,8 +193,8 @@ export default function AddPage({
       setPhotoPreview("");
       return;
     }
-    if (!file.type.startsWith("image/")) {
-      setPhotoError("Choose an image file.");
+    if (!supportedImageTypes.includes(file.type)) {
+      setPhotoError("Choose a PNG, JPEG, WebP, or GIF image.");
       event.target.value = "";
       return;
     }
@@ -241,7 +293,7 @@ export default function AddPage({
                   id="product-photo"
                   name="product-photo"
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
                   onChange={handlePhotoChange}
                 />
                 {photoError && <p className="photo-error" role="alert">{photoError}</p>}
@@ -336,6 +388,19 @@ export default function AddPage({
                         author: product.owner,
                       }) && (
                         <button
+                          className="edit-button post-delete"
+                          type="button"
+                          onClick={() => beginEdit(product)}
+                          aria-label={`Edit ${product.name}`}
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {isOwnedByCurrentUser({
+                        user_id: product.ownerId,
+                        author: product.owner,
+                      }) && (
+                        <button
                           className="delete-button post-delete"
                           type="button"
                           onClick={() => removeListing(product.id)}
@@ -366,6 +431,46 @@ export default function AddPage({
                       </button>
                     </div>
                     <p className="product-description">{product.description}</p>
+                    {editingListingId === product.id && (
+                      <form className="form-panel listing-edit-form" onSubmit={(event) => saveListingEdit(event, product)}>
+                        <h4>Edit your listing</h4>
+                        <label htmlFor={`edit-description-${product.id}`}>Description</label>
+                        <textarea
+                          id={`edit-description-${product.id}`}
+                          value={editDescription}
+                          onChange={(event) => setEditDescription(event.target.value)}
+                          rows="3"
+                          maxLength="3000"
+                          required
+                        />
+                        <label htmlFor={`edit-photo-${product.id}`}>Replace photo <span>(optional)</span></label>
+                        <input
+                          id={`edit-photo-${product.id}`}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          onChange={handleEditPhotoChange}
+                        />
+                        {editPhotoError && <p className="photo-error" role="alert">{editPhotoError}</p>}
+                        <label htmlFor={`edit-photo-description-${product.id}`}>Photo description <span>(optional)</span></label>
+                        <input
+                          id={`edit-photo-description-${product.id}`}
+                          type="text"
+                          value={editPhotoDescription}
+                          onChange={(event) => setEditPhotoDescription(event.target.value)}
+                          maxLength="120"
+                        />
+                        {editImage && (
+                          <div>
+                            <img className="photo-preview" src={editImage} alt={`Preview of ${product.name}`} />
+                            <button type="button" className="delete-button" onClick={() => setEditImage("")}>Remove photo</button>
+                          </div>
+                        )}
+                        <div className="edit-actions">
+                          <button className="primary-button" type="submit">Save changes</button>
+                          <button className="delete-button" type="button" onClick={() => setEditingListingId(null)}>Cancel</button>
+                        </div>
+                      </form>
+                    )}
                     <div className="card-footer">
                       <span>
                         ♡ <b>{product.comments.length}</b>{" "}

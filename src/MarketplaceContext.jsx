@@ -6,6 +6,7 @@ import {
   deleteComment as removeComment,
   deleteItem,
   getItems,
+  updateItem as saveItem,
 } from "./api";
 import { normalizeListing } from "./marketplaceData";
 import { io } from "socket.io-client";
@@ -61,16 +62,28 @@ export function MarketplaceProvider({ children, user }) {
           category: listing.category,
           condition: listing.condition || "Good",
           image: listing.imageUrl,
+          photoDescription: listing.photoDescription,
         }));
         setListings((current) => [created, ...current]);
         return created;
       },
-      updateListing(listingId, update) {
+      async updateListing(listingId, changes) {
+        const existing = listings.find((listing) => listing.id === String(listingId));
+        if (!existing) throw new Error("Listing not found.");
+        const saved = normalizeListing(await saveItem(listingId, {
+          name: existing.name,
+          description: changes.description ?? existing.description,
+          category: existing.category,
+          condition: existing.condition || "Good",
+          image: changes.image ?? existing.imageUrl,
+          photoDescription: changes.photoDescription ?? existing.photoDescription ?? "",
+        }));
         setListings((current) =>
           current.map((listing) =>
-            listing.id === String(listingId) ? normalizeListing(update(listing)) : listing,
+            listing.id === String(listingId) ? saved : listing,
           ),
         );
+        return saved;
       },
       async addComment(listingId, comment) {
         const created = await addItemComment(listingId, comment.text);

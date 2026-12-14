@@ -425,6 +425,53 @@ button {
 .post-delete {
   flex: 0 0 auto;
 }
+.edit-button {
+  border: 1px solid #dfe8dc;
+  border-radius: 6px;
+  background: #f5f8f2;
+  color: #335744;
+  padding: 5px 8px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+.edit-button:hover {
+  background: #eaf1e7;
+}
+.listing-edit-form {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 16px;
+}
+.listing-edit-form h4 {
+  margin: 0;
+  font: 600 16px "Playfair Display", Georgia, serif;
+}
+.listing-edit-form label {
+  color: #5e6658;
+  font-size: 11px;
+  font-weight: 600;
+}
+.listing-edit-form input[type="file"],
+.listing-edit-form input[type="text"],
+.listing-edit-form textarea {
+  width: 100%;
+  border: 1px solid #e7e6dc;
+  border-radius: 7px;
+  background: #fffefa;
+  color: #33372f;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.listing-edit-form textarea {
+  resize: vertical;
+}
+.edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .comment-delete,
 .reply-delete {
   margin-left: auto;

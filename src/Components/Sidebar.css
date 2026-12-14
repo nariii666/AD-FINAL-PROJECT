@@ -19,13 +19,20 @@
 }
 
 .account-sidebar-brand {
-  color: #253d32;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
+  display: block;
+  height: 68px;
+  width: 176px;
+  overflow: hidden;
   text-decoration: none;
 }
 
+.account-sidebar-brand img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
 .account-sidebar-nav {
   display: grid;
   gap: 6px;

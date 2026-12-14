@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import siteLogo from "../logo.jpeg";
 import "./Sidebar.css";
 
 const links = [
@@ -24,7 +25,7 @@ export default function Sidebar({ active = "Profile", onLogout }) {
   return (
     <aside className="account-sidebar" aria-label="Account navigation">
       <Link className="account-sidebar-brand" to="/home" aria-label="Swapora home">
-        SWAPORA
+        <img src={siteLogo} alt="Swapora" />
       </Link>
       <nav className="account-sidebar-nav" aria-label="Main navigation">
         {visibleLinks.map((link) => (

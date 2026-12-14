@@ -7,6 +7,13 @@ const feedColors = {
   lavender: "from-violet-100 to-fuchsia-100",
 };
 
+export function resolveImageUrl(image) {
+  if (typeof image !== "string" || !image.startsWith("/uploads/")) return image || "";
+  const apiOrigin = (process.env.REACT_APP_API_URL || "http://localhost:3001/api")
+    .replace(/\/api\/?$/, "");
+  return `${apiOrigin}${image}`;
+}
+
 const communityListings = [
   {
     id: "community-1",
@@ -139,7 +146,8 @@ export function normalizeListing(item) {
     posted: item.posted || "Recently",
     condition: item.condition || "Good condition",
     location: item.location || "Location not provided",
-    imageUrl: item.imageUrl || item.image || "",
+    imageUrl: resolveImageUrl(item.imageUrl || item.image || ""),
+    photoDescription: item.photoDescription || item.photo_description || "",
     category: item.category || "Other",
     emoji: item.emoji || "✨",
     color: item.color || "from-emerald-100 to-lime-100",

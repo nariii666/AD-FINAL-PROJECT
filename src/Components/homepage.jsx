@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import Sidebar from "../Components/Sidebar";
+import Sidebar from "./Sidebar.jsx";
 import seedListings from "../listings.js";
-import "./Homepage.css";
+import "../Pages/Homepage.css";
 
 export default function SwaporaHome({
   items = seedListings,

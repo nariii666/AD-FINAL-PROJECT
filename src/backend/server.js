@@ -10,10 +10,13 @@ const Database = require("better-sqlite3");
 const rateLimit = require("express-rate-limit");
 const http = require("http");
 const path = require("path");
+const { createImageStore } = require("./imageStorage");
 const { Server } = require("socket.io");
 
 const app = express();
 const server = http.createServer(app);
+const uploadDirectory = process.env.UPLOAD_DIR || path.join(__dirname, "uploads");
+const imageStore = createImageStore(uploadDirectory);
 
 const PORT = process.env.BACKEND_PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -34,6 +37,10 @@ app.use(cors({
 }));
 
 app.use(helmet());
+// The React app and API run on different origins during local development.
+// Listing and profile photos are public, so browsers must be allowed to embed them.
+app.use("/uploads", helmet.crossOriginResourcePolicy({ policy: "cross-origin" }));
+app.use("/uploads", express.static(uploadDirectory, { maxAge: "1d" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -94,6 +101,7 @@ CREATE TABLE IF NOT EXISTS items (
     category TEXT NOT NULL,
     condition TEXT NOT NULL,
     image TEXT DEFAULT '',
+    photo_description TEXT NOT NULL DEFAULT '',
     status TEXT DEFAULT 'available',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
 
@@ -219,6 +227,12 @@ VALUES
     ('Premium Profile Badge', 500);
 
 `);
+
+const itemColumns = db.prepare("PRAGMA table_info(items)").all();
+if (!itemColumns.some((column) => column.name === "photo_description")) {
+    db.exec("ALTER TABLE items ADD COLUMN photo_description TEXT NOT NULL DEFAULT ''");
+}
+imageStore.migrateLegacyImages(db);
 
 const profileRatingColumns = db.prepare("PRAGMA table_info(profile_ratings)").all();
 if (!profileRatingColumns.some((column) => column.name === "comment")) {
@@ -748,7 +762,7 @@ app.get("/api/profile", authenticate, (req, res) => {
         points: getBalance(userId),
         completed: completedSwaps(userId),
         ...getProfileRatingSummary(userId, userId),
-        items
+        items: withItemComments(items)
     });
 });
 
@@ -759,9 +773,7 @@ app.put("/api/profile", authenticate, (req, res) => {
 
     const name = text(req.body.name, 100);
     const bio = optionalText(req.body.bio);
-    const avatar = optionalText(
-        req.body.avatar, 2000
-    );
+    const avatar = imageStore.saveImage(req.body.avatar);
 
     run(`
         UPDATE users
@@ -805,7 +817,7 @@ app.get("/api/profile/:id", authenticate, (req, res) => {
         ...user,
         completed: completedSwaps(userId),
         ...getProfileRatingSummary(userId, req.user.id),
-        items
+        items: withItemComments(items)
     });
 });
 
@@ -1941,7 +1953,8 @@ function itemFields(body) {
         text(body.description, 3000),
         text(body.category, 100),
         text(body.condition, 100),
-        optionalText(body.image, 1000000)
+        imageStore.saveImage(body.image),
+        optionalText(body.photoDescription ?? body.photo_description, 120)
     ];
 }
 
@@ -1961,9 +1974,10 @@ app.post("/api/items", authenticate, (req, res) => {
                 description,
                 category,
                 condition,
-                image
+                image,
+                photo_description
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         `, req.user.id, ...fields);
 
         const item = getItem(result.lastInsertRowid);
@@ -2127,7 +2141,8 @@ app.put("/api/items/:id", authenticate, (req, res) => {
             description = ?,
             category = ?,
             condition = ?,
-            image = ?
+            image = ?,
+            photo_description = ?
         WHERE id = ?
     `, ...itemFields(req.body), itemId);
 

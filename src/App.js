@@ -9,7 +9,7 @@ import Sidebar from "./Components/Sidebar";
 import History from "./Pages/History";
 import ItemDetails from "./Pages/ItemDetails";
 import Login from "./Pages/login";
-import SwaporaHome from "./Pages/homepage";
+import SwaporaHome from "./Components/homepage";
 import Profile from "./Pages/Profile";
 import Register from "./Pages/register";
 import Swaps from "./Pages/Swaps";

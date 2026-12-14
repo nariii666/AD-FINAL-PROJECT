@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getProfile, getUserProfile, rateUserProfile, updateProfile } from "../api";
 import Sidebar from "../Components/Sidebar";
 import RatingSystem from "../Components/ratingsystem";
+import { normalizeListing, resolveImageUrl } from "../marketplaceData";
 import "./Profile.css";
 
 const EMPTY_PROFILE = { name: "", bio: "", avatar: "", items: [], completed: 0 };
+const supportedImageTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 export default function Profile({ user, onUserUpdate, onLogout }) {
   const { userId } = useParams();
@@ -14,6 +16,9 @@ export default function Profile({ user, onUserUpdate, onLogout }) {
   const [profile, setProfile] = useState(EMPTY_PROFILE);
   const [draft, setDraft] = useState({ name: "", bio: "" });
   const [editing, setEditing] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profilePhotoError, setProfilePhotoError] = useState("");
+  const profilePhotoInputRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [ratingError, setRatingError] = useState("");
@@ -26,8 +31,13 @@ export default function Profile({ user, onUserUpdate, onLogout }) {
     (isOwnProfile ? getProfile() : getUserProfile(profileId))
       .then((result) => {
         if (!active) return;
-        setProfile({ ...EMPTY_PROFILE, ...result });
-        setDraft({ name: result.name || "", bio: result.bio || "" });
+        setProfile({
+          ...EMPTY_PROFILE,
+          ...result,
+          avatar: resolveImageUrl(result.avatar || ""),
+          items: (result.items || []).map(normalizeListing),
+        });
+        setDraft({ name: result.name || "", bio: result.bio || "", avatar: resolveImageUrl(result.avatar || "") });
         setError("");
       })
       .catch((requestError) => {
@@ -43,25 +53,74 @@ export default function Profile({ user, onUserUpdate, onLogout }) {
 
   async function saveProfile(event) {
     event.preventDefault();
+    setSavingProfile(true);
     try {
       const saved = await updateProfile({
         name: draft.name.trim(),
         bio: draft.bio.trim(),
-        avatar: profile.avatar || "",
+        avatar: draft.avatar || "",
       });
-      setProfile((current) => ({ ...current, ...saved }));
-      if (isOwnProfile) onUserUpdate?.({ ...user, ...saved });
+      const savedProfile = { ...saved, avatar: resolveImageUrl(saved.avatar || "") };
+      setProfile((current) => ({ ...current, ...savedProfile }));
+      if (isOwnProfile) onUserUpdate?.({ ...user, ...savedProfile });
       setEditing(false);
       setError("");
     } catch (requestError) {
       setError(requestError.message);
+    } finally {
+      setSavingProfile(false);
     }
+  }
+
+  function beginProfileEdit() {
+    setDraft({
+      name: profile.name || "",
+      bio: profile.bio || "",
+      avatar: profile.avatar || "",
+    });
+    setProfilePhotoError("");
+    setEditing(true);
+  }
+
+  function changeProfilePhoto() {
+    if (!editing) beginProfileEdit();
+    profilePhotoInputRef.current?.click();
+  }
+
+  function handleProfilePhotoChange(event) {
+    const file = event.target.files?.[0];
+    setProfilePhotoError("");
+    if (!file) return;
+    if (!supportedImageTypes.includes(file.type)) {
+      setProfilePhotoError("Choose a PNG, JPEG, WebP, or GIF image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 700 * 1024) {
+      setProfilePhotoError("Choose an image smaller than 700 KB.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setDraft((current) => ({ ...current, avatar: String(reader.result || "") }));
+    reader.onerror = () => setProfilePhotoError("The selected image could not be read.");
+    reader.readAsDataURL(file);
   }
 
   return (
     <div className="app-layout profile-page">
       <Sidebar active="Profile" onLogout={onLogout} />
       <main className="profile-content">
+        {isOwnProfile && (
+          <input
+            ref={profilePhotoInputRef}
+            className="profile-photo-picker"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            aria-label="Choose a profile picture"
+            onChange={handleProfilePhotoChange}
+          />
+        )}
         <header className="profile-header">
           <p className="profile-eyebrow">{isOwnProfile ? "Your little corner" : "Meet the member"}</p>
           <h1>Profile</h1>
@@ -75,7 +134,7 @@ export default function Profile({ user, onUserUpdate, onLogout }) {
           <>
             <section className="profile-card" aria-label="Profile details">
               <div className="profile-avatar" aria-hidden="true">
-                {(profile.name || "?").charAt(0).toUpperCase()}
+                {profile.avatar ? <img src={profile.avatar} alt="" /> : (profile.name || "?").charAt(0).toUpperCase()}
               </div>
               <div className="profile-details">
                 <h2>{profile.name}</h2>
@@ -141,7 +200,7 @@ export default function Profile({ user, onUserUpdate, onLogout }) {
                 <button
                   type="button"
                   className="profile-edit-button"
-                  onClick={() => setEditing(true)}
+                  onClick={beginProfileEdit}
                 >
                   Edit profile
                 </button>
@@ -157,6 +216,18 @@ export default function Profile({ user, onUserUpdate, onLogout }) {
             {editing && (
               <form className="profile-edit-form" onSubmit={saveProfile}>
                 <h2>Edit profile</h2>
+                <button className="profile-choose-photo" type="button" onClick={() => profilePhotoInputRef.current?.click()}>
+                  Choose a picture
+                </button>
+                {profilePhotoError && <p className="profile-save-error" role="alert">{profilePhotoError}</p>}
+                {draft.avatar && (
+                  <div className="profile-photo-preview-wrap">
+                    <img className="profile-photo-preview" src={draft.avatar} alt="Preview of your profile" />
+                    <button type="button" onClick={() => setDraft((current) => ({ ...current, avatar: "" }))}>
+                      Remove picture
+                    </button>
+                  </div>
+                )}
                 <label>
                   Name
                   <input
@@ -177,23 +248,61 @@ export default function Profile({ user, onUserUpdate, onLogout }) {
                 </label>
                 <div className="profile-form-actions">
                   <button type="button" onClick={() => setEditing(false)}>Cancel</button>
-                  <button type="submit">Save changes</button>
+                  <button type="submit" disabled={savingProfile}>{savingProfile ? "Saving…" : "Save changes"}</button>
                 </div>
               </form>
             )}
 
-            {profile.items?.length > 0 && (
-              <section className="profile-card" aria-label="Member listings">
-                <h2>Items shared</h2>
-                <ul>
+            <section className="profile-items-section" aria-labelledby="profile-items-heading">
+              <h2 id="profile-items-heading">Items shared</h2>
+              {profile.items?.length > 0 ? (
+                <div className="profile-item-list">
                   {profile.items.map((item) => (
-                    <li key={item.id}>
-                      <Link to={`/items/${item.id}`}>{item.name}</Link>
-                    </li>
+                    <article className="profile-item-card" key={item.id}>
+                      <Link className="profile-item-photo" to={`/items/${item.id}`} aria-label={`View ${item.name}`}>
+                        {item.imageUrl ? (
+                          <img src={item.imageUrl} alt={item.photoDescription || item.name} />
+                        ) : (
+                          <span role="img" aria-label={item.name}>{item.emoji}</span>
+                        )}
+                      </Link>
+                      <div className="profile-item-content">
+                        <div className="profile-item-heading">
+                          <h3><Link to={`/items/${item.id}`}>{item.name}</Link></h3>
+                          <span>{item.category}</span>
+                        </div>
+                        <p className="profile-item-description">{item.description}</p>
+                        <section className="profile-item-comments" aria-label={`Comments on ${item.name}`}>
+                          <h4>Comments ({item.comments.length})</h4>
+                          {item.comments.length ? (
+                            <ul>
+                              {item.comments.map((comment) => (
+                                <li key={comment.id}>
+                                  <p><strong>{comment.author}</strong> {comment.text}</p>
+                                  {comment.replies?.length > 0 && (
+                                    <ul className="profile-comment-replies">
+                                      {comment.replies.map((reply) => (
+                                        <li key={reply.id}><strong>{reply.author}</strong> {reply.text}</li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="profile-no-comments">No one has commented on this post yet.</p>
+                          )}
+                        </section>
+                      </div>
+                    </article>
                   ))}
-                </ul>
-              </section>
-            )}
+                </div>
+              ) : (
+                <p className="profile-no-items">
+                  {isOwnProfile ? "You haven't shared any items yet." : "This member hasn't shared any available items yet."}
+                </p>
+              )}
+            </section>
           </>
         )}
         {error && profile.id && <p className="profile-save-error" role="alert">{error}</p>}
