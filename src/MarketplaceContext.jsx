@@ -1,48 +1,118 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { normalizeListing, readListings, writeListings } from "./marketplaceData";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  addCommentReply as createCommentReply,
+  addItemComment,
+  createItem,
+  deleteComment as removeComment,
+  deleteItem,
+  getItems,
+} from "./api";
+import { normalizeListing } from "./marketplaceData";
+import { io } from "socket.io-client";
 
 const MarketplaceContext = createContext(null);
 
-export function MarketplaceProvider({ children }) {
-  const [listings, setListings] = useState(readListings);
-  const [storageError, setStorageError] = useState(false);
+export function MarketplaceProvider({ children, user }) {
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    setStorageError(!writeListings(listings));
-  }, [listings]);
-
-  useEffect(() => {
-    function syncListings(event) {
-      if (event.key !== "swapora-listings" && event.key !== null) return;
-      setListings(readListings());
+  const refreshListings = useCallback(async () => {
+    setLoading(true);
+    try {
+      const records = await getItems();
+      setListings(records.map(normalizeListing));
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
     }
-    window.addEventListener("storage", syncListings);
-    return () => window.removeEventListener("storage", syncListings);
   }, []);
+
+  useEffect(() => {
+    refreshListings();
+  }, [refreshListings]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const socketUrl = (process.env.REACT_APP_API_URL || "http://localhost:3001/api")
+      .replace(/\/api\/?$/, "");
+    const socket = io(socketUrl, {
+      auth: { token: localStorage.getItem("token") },
+      reconnection: true,
+    });
+    socket.on("new_item", refreshListings);
+    socket.on("item_updated", refreshListings);
+    socket.on("item_deleted", refreshListings);
+    return () => socket.disconnect();
+  }, [refreshListings, user]);
 
   const value = useMemo(
     () => ({
       listings,
-      addListing(listing) {
-        setListings((current) => [normalizeListing(listing), ...current]);
+      loading,
+      error,
+      refreshListings,
+      async addListing(listing) {
+        const created = normalizeListing(await createItem({
+          name: listing.name,
+          description: listing.description,
+          category: listing.category,
+          condition: listing.condition || "Good",
+          image: listing.imageUrl,
+        }));
+        setListings((current) => [created, ...current]);
+        return created;
       },
       updateListing(listingId, update) {
         setListings((current) =>
           current.map((listing) =>
-            listing.id === String(listingId) ? update(listing) : listing,
+            listing.id === String(listingId) ? normalizeListing(update(listing)) : listing,
           ),
         );
       },
-      addComment(listingId, comment) {
+      async addComment(listingId, comment) {
+        const created = await addItemComment(listingId, comment.text);
+        const normalized = {
+          ...created,
+          id: String(created.id),
+          author: created.author || created.author_name || "Swapora member",
+          initials: (created.author || created.author_name || "SM")
+            .split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(),
+          replies: [],
+        };
         setListings((current) =>
           current.map((listing) =>
             listing.id === String(listingId)
-              ? { ...listing, comments: [...listing.comments, comment] }
+              ? { ...listing, comments: [...listing.comments, normalized] }
               : listing,
           ),
         );
       },
-      addReply(listingId, commentId, reply) {
+      async deleteListing(listingId) {
+        await deleteItem(listingId);
+        setListings((current) =>
+          current.filter((listing) => listing.id !== String(listingId)),
+        );
+      },
+      async deleteComment(listingId, commentId) {
+        await removeComment(commentId);
+        setListings((current) =>
+          current.map((listing) =>
+            listing.id !== String(listingId)
+              ? listing
+              : {
+                  ...listing,
+                  comments: listing.comments.filter(
+                    (comment) => comment.id !== String(commentId),
+                  ),
+                },
+          ),
+        );
+      },
+      async deleteReply(listingId, commentId, replyId) {
+        await removeComment(replyId);
         setListings((current) =>
           current.map((listing) =>
             listing.id !== String(listingId)
@@ -52,28 +122,46 @@ export function MarketplaceProvider({ children }) {
                   comments: listing.comments.map((comment) =>
                     comment.id !== String(commentId)
                       ? comment
-                      : { ...comment, replies: [...(comment.replies || []), reply] },
+                      : {
+                          ...comment,
+                          replies: (comment.replies || []).filter(
+                            (reply) => reply.id !== String(replyId),
+                          ),
+                        },
                   ),
                 },
           ),
         );
       },
-      storageError,
+      async addReply(listingId, commentId, reply) {
+        const created = await createCommentReply(commentId, reply.text);
+        const normalized = {
+          ...created,
+          id: String(created.id),
+          author: created.author || created.author_name || "Swapora member",
+        };
+        setListings((current) =>
+          current.map((listing) =>
+            listing.id !== String(listingId)
+              ? listing
+              : {
+                  ...listing,
+                  comments: listing.comments.map((comment) =>
+                    comment.id !== String(commentId)
+                      ? comment
+                      : { ...comment, replies: [...(comment.replies || []), normalized] },
+                  ),
+                },
+          ),
+        );
+      },
     }),
-    [listings, storageError],
+    [error, listings, loading, refreshListings],
   );
 
   return (
     <MarketplaceContext.Provider value={value}>
       {children}
-      {storageError && (
-        <p
-          className="fixed bottom-4 left-4 z-50 max-w-sm rounded-lg bg-rose-800 px-4 py-3 text-sm font-semibold text-white shadow-lg"
-          role="alert"
-        >
-          Changes could not be saved in this browser. Check available storage and try again.
-        </p>
-      )}
     </MarketplaceContext.Provider>
   );
 }

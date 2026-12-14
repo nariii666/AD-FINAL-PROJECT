@@ -27,71 +27,6 @@ button {
   min-height: 100vh;
   overflow-x: hidden;
 }
-.market-header {
-  height: 72px;
-  padding: 0 max(6vw, calc((100vw - 1120px) / 2));
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #fffefa;
-  border-bottom: 1px solid #eeece4;
-}
-.market-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  font-size: 13px;
-}
-.market-nav a {
-  color: #53665b;
-  text-decoration: none;
-}
-.market-nav a:hover {
-  color: #24744d;
-}
-.brand {
-  color: #253d32;
-  font-weight: 700;
-  font-size: 22px;
-  text-decoration: none;
-  letter-spacing: -1px;
-}
-.brand-mark {
-  color: #ed936d;
-  margin-right: 8px;
-  font-size: 22px;
-}
-.brand-light {
-  color: #8e9688;
-  font-weight: 400;
-}
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  color: #61645b;
-  font-size: 13px;
-}
-.signed-in {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.online-dot {
-  width: 7px;
-  height: 7px;
-  background: #7b9b76;
-  border-radius: 50%;
-}
-.text-button {
-  border: 0;
-  background: none;
-  color: #77786f;
-  padding: 8px 0;
-}
-.text-button:hover {
-  color: #bf674c;
-}
 .market-hero {
   background: #e9efe3;
   min-height: 330px;
@@ -472,6 +407,29 @@ button {
   letter-spacing: 0.7px;
   font-weight: 700;
 }
+.delete-button {
+  border: 1px solid #eadbd4;
+  border-radius: 6px;
+  background: #fffaf7;
+  color: #a45f48;
+  padding: 5px 8px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background 0.15s, border-color 0.15s;
+}
+.delete-button:hover {
+  border-color: #d9b3a5;
+  background: #fdf1ec;
+}
+.post-delete {
+  flex: 0 0 auto;
+}
+.comment-delete,
+.reply-delete {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
 .product-title-row {
   display: flex;
   justify-content: space-between;
@@ -725,14 +683,6 @@ button {
   font-weight: 700;
 }
 @media (max-width: 650px) {
-  .market-header {
-    height: 62px;
-    padding: 0 18px;
-  }
-  .header-right {
-    gap: 12px;
-    font-size: 11px;
-  }
   .market-hero {
     min-height: 315px;
     padding: 53px 24px;

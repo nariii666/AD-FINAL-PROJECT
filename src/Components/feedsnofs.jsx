@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { io } from "socket.io-client";
+import { getNotifications, readAllNotifications, readNotification } from "../api";
 import "./feedsnofs.css";
 
 const STORAGE_KEY_PREFIX = "swapora-notifications-v2:";
@@ -16,7 +18,7 @@ function isValidNotification(value) {
     value &&
     typeof value === "object" &&
     typeof value.id === "string" &&
-    ["posted", "swapped", "swap_requested", "message"].includes(value.type) &&
+    ["posted", "swapped", "swap_requested", "message", "new_item", "points", "swap_complete", "exchange", "swap"].includes(value.type) &&
     typeof value.itemName === "string" &&
     typeof value.seller === "string" &&
     typeof value.actor === "string" &&
@@ -59,106 +61,111 @@ export function saveNotifications(notifications, username = "seller") {
   }
 }
 
-export function NotificationProvider({ children, username = "seller" }) {
-  const [notifications, setNotifications] = useState(() => readNotifications(username));
-  const [storageError, setStorageError] = useState(false);
-  const [deliveryStorageError, setDeliveryStorageError] = useState(false);
-  const account = username.trim().toLowerCase() || "seller";
+function normalizeNotification(record, userId, username) {
+  const isMessage = record.type === "message";
+  const isExchange = ["exchange", "swap"].includes(record.type);
+  const actorId = isMessage
+    ? record.actor_id
+    : isExchange
+      ? String(record.requester_id) === String(userId)
+        ? record.owner_id
+        : record.requester_id
+      : null;
+  const actor = isMessage
+    ? record.actor_name || "Swapora member"
+    : isExchange
+      ? String(record.requester_id) === String(userId)
+        ? record.owner_name
+        : record.requester_name
+      : record.actor_item_owner_name || "Swapora";
+  const recipient = isExchange
+    ? String(record.requester_id) === String(userId)
+      ? record.owner_name
+      : record.requester_name
+    : username;
+  return {
+    ...record,
+    id: String(record.id),
+    itemName: record.item_name || record.title || record.message || "Swapora update",
+    notificationTitle: record.title || "Swapora update",
+    notificationText: record.message || "",
+    messageText: isMessage && record.message?.startsWith(`${actor}: `)
+      ? record.message.slice(actor.length + 2)
+      : isMessage ? record.message : "",
+    actor,
+    actorId: actorId == null ? null : String(actorId),
+    recipient,
+    createdAt: record.created_at,
+    readBy: record.is_read ? [String(userId)] : [],
+    dismissedBy: [],
+  };
+}
+
+export function NotificationProvider({ children, user }) {
+  const [notifications, setNotifications] = useState([]);
+  const [error, setError] = useState("");
+  const username = user.name;
+  const userId = user.id;
+  const account = String(userId);
+  const socketUrl = (process.env.REACT_APP_API_URL || "http://localhost:3001/api")
+    .replace(/\/api\/?$/, "");
+
+  const refresh = useCallback(async () => {
+    try {
+      const records = await getNotifications();
+      setNotifications(records.map((record) => normalizeNotification(record, userId, username)));
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }, [userId, username]);
 
   useEffect(() => {
-    setStorageError(!saveNotifications(notifications, username));
-  }, [notifications, username]);
+    refresh();
+    const socket = io(socketUrl, {
+      auth: { token: localStorage.getItem("token") },
+      reconnection: true,
+    });
+    socket.on("notification", refresh);
+    socket.on("notifications_updated", refresh);
+    return () => socket.disconnect();
+  }, [refresh, socketUrl]);
 
-  useEffect(() => {
-    function syncNotifications(event) {
-      if (event.key !== storageKey(username) || !event.newValue) return;
-      try {
-        const parsed = JSON.parse(event.newValue);
-        if (Array.isArray(parsed)) {
-          setNotifications(parsed.filter(isValidNotification));
-        }
-      } catch (error) {
-        console.error("Could not refresh Swapora notifications.", error);
-      }
-    }
-    window.addEventListener("storage", syncNotifications);
-    return () => window.removeEventListener("storage", syncNotifications);
-  }, [username]);
-
-  function addNotification(type, product, details = {}) {
-    const notification = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      type,
-      itemName: product.name || product.item,
-      seller: product.seller || product.owner,
-      actor: details.actor || username,
-      recipient: details.recipient || username,
-      requestId: details.requestId || null,
-      messageText: details.messageText || "",
-      createdAt: new Date().toISOString(),
-      readBy: [],
-      dismissedBy: [],
-    };
-    setNotifications((current) => [notification, ...current]);
-    if (notification.recipient.toLowerCase() !== account) {
-      const recipientNotifications = readNotifications(notification.recipient);
-      setDeliveryStorageError(
-        !saveNotifications([notification, ...recipientNotifications], notification.recipient),
-      );
-    }
-  }
-
-  function markRead(id) {
+  const markRead = useCallback(async (id) => {
     setNotifications((current) =>
       current.map((notification) =>
-        notification.id === id
-          ? {
-              ...notification,
-              readBy: notification.readBy.includes(account)
-                ? notification.readBy
-                : [...notification.readBy, account],
-            }
-          : notification,
+        notification.id === String(id) ? { ...notification, readBy: [account] } : notification,
       ),
     );
-  }
+    try {
+      await readNotification(id);
+    } catch (requestError) {
+      setError(requestError.message);
+      refresh();
+    }
+  }, [account, refresh]);
 
-  function clearNotifications() {
-    setNotifications((current) =>
-      current.map((notification) => ({
-        ...notification,
-        dismissedBy: notification.dismissedBy.includes(account)
-          ? notification.dismissedBy
-          : [...notification.dismissedBy, account],
-      })),
-    );
-  }
+  const clearNotifications = useCallback(async () => {
+    try {
+      await readAllNotifications();
+      await refresh();
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }, [refresh]);
 
-  const visibleNotifications = notifications.filter(
-    (notification) => !notification.dismissedBy.includes(account),
-  );
-  const unreadCount = visibleNotifications.filter(
+  const unreadCount = notifications.filter(
     (notification) => !notification.readBy.includes(account),
   ).length;
 
   return (
     <NotificationContext.Provider
-      value={{
-        notifications: visibleNotifications,
-        unreadCount,
-        username,
-        addNotification,
-        markRead,
-        clearNotifications,
-      }}
+      value={{ notifications, unreadCount, username, account, markRead, clearNotifications }}
     >
       {children}
-      {(storageError || deliveryStorageError) && (
-        <p
-          className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg bg-rose-800 px-4 py-3 text-sm font-semibold text-white shadow-lg"
-          role="alert"
-        >
-          Notifications could not be saved in this browser.
+      {error && (
+        <p className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg bg-rose-800 px-4 py-3 text-sm font-semibold text-white shadow-lg" role="alert">
+          Notifications could not be refreshed: {error}
         </p>
       )}
     </NotificationContext.Provider>
@@ -174,21 +181,30 @@ export function useNotifications() {
 }
 
 function notificationMessage(notification) {
-  if (notification.type === "swapped") {
-    return `Successfully swapped "${notification.itemName}".`;
-  }
-  if (notification.type === "swap_requested") {
-    return `${notification.actor} is interested in swapping for "${notification.itemName}".`;
+  if (["new_item", "swap_complete", "points"].includes(notification.type)) {
+    return notification.notificationText || notification.itemName;
   }
   if (notification.type === "message") {
     return `New message from ${notification.actor}: ${notification.messageText || notification.itemName}`;
   }
+  return `${notification.itemName}`;
+}
 
-  return `${notification.seller} posted "${notification.itemName}" — it's now available to swap.`;
+function formatNotificationTime(createdAt) {
+  const timestamp = new Date(createdAt);
+  return timestamp.toLocaleString(undefined, {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
 }
 
 export default function NotificationFeed() {
-  const { notifications, unreadCount, username, markRead, clearNotifications } =
+  const { notifications, unreadCount, account, markRead, clearNotifications } =
     useNotifications();
   const navigate = useNavigate();
   const triggerRef = useRef(null);
@@ -223,18 +239,11 @@ export default function NotificationFeed() {
 
   function openNotification(notification) {
     markRead(notification.id);
-    if (notification.type !== "swap_requested" && notification.type !== "message") return;
-    const peer =
-      notification.actor.toLowerCase() ===
-      username.trim().toLowerCase()
-        ? notification.recipient
-        : notification.actor;
-    navigate(`/inbox/${encodeURIComponent(peer)}`, {
+    if (!["exchange", "swap", "message"].includes(notification.type) || !notification.actorId) return;
+    navigate(`/inbox/${encodeURIComponent(notification.actorId)}`, {
       state: {
         itemName: notification.itemName,
-        requestId: notification.requestId,
-        swapRequested: notification.type === "swap_requested",
-        requestedBy: notification.actor,
+        requestId: notification.reference_id,
       },
     });
     setIsOpen(false);
@@ -281,7 +290,7 @@ export default function NotificationFeed() {
                 onClick={clearNotifications}
                 disabled={!notifications.length}
               >
-                Clear
+                Mark all read
               </button>
               <button
                 className="notification-close"
@@ -297,7 +306,7 @@ export default function NotificationFeed() {
                 {notifications.map((notification) => (
                   <li
                     className={`notification-entry${notification.readBy.includes(
-                      username.trim().toLowerCase(),
+                      account,
                     ) ? "" : " is-unread"}`}
                     key={notification.id}
                   >
@@ -305,7 +314,7 @@ export default function NotificationFeed() {
                       className={`notification-entry-icon notification-entry-icon--${notification.type}`}
                       aria-hidden="true"
                     >
-                      {notification.type === "posted"
+                      {notification.type === "new_item"
                         ? "＋"
                         : notification.type === "message"
                           ? "✉"
@@ -314,11 +323,11 @@ export default function NotificationFeed() {
                     <div className="notification-entry-copy">
                       <p>{notificationMessage(notification)}</p>
                       <time dateTime={notification.createdAt}>
-                        {new Date(notification.createdAt).toLocaleString()}
+                        {formatNotificationTime(notification.createdAt)}
                       </time>
                     </div>
-                    {(notification.type === "swap_requested" ||
-                      notification.type === "message") && (
+                    {(["exchange", "swap", "message"].includes(notification.type) &&
+                      notification.actorId) && (
                       <button
                         type="button"
                         className="notification-open"

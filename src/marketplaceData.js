@@ -117,7 +117,7 @@ const marketplaceListings = [
 export function normalizeListing(item) {
   const isCommunityPost = Boolean(item.item);
   const name = isCommunityPost ? item.item : item.name;
-  const owner = item.owner || item.seller || "Swapora member";
+  const owner = item.owner || item.seller || item.owner_name || "Swapora member";
   const initials = owner
     .split(/\s+/)
     .map((part) => part[0])
@@ -128,6 +128,7 @@ export function normalizeListing(item) {
   return {
     ...item,
     id: String(item.id),
+    ownerId: item.ownerId ?? item.owner_id ?? null,
     name,
     title: item.title || name,
     about: item.about || item.description || "",
@@ -138,6 +139,7 @@ export function normalizeListing(item) {
     posted: item.posted || "Recently",
     condition: item.condition || "Good condition",
     location: item.location || "Location not provided",
+    imageUrl: item.imageUrl || item.image || "",
     category: item.category || "Other",
     emoji: item.emoji || "✨",
     color: item.color || "from-emerald-100 to-lime-100",

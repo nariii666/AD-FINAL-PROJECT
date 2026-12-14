@@ -1,7 +1,4 @@
 .history-page {
-  display: grid;
-  min-height: 100vh;
-  grid-template-columns: 230px minmax(0, 1fr);
   background: #f7f8f5;
 }
 
@@ -205,10 +202,6 @@
 }
 
 @media (max-width: 760px) {
-  .history-page {
-    grid-template-columns: 1fr;
-  }
-
   .history-content {
     padding-top: 28px;
   }

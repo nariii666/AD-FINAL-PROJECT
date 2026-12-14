@@ -1,56 +1,66 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { getItem } from "../api";
 import { useMarketplace } from "../MarketplaceContext";
+import { normalizeListing } from "../marketplaceData";
+import Sidebar from "../Components/Sidebar";
 
-export default function ItemDetails({ onSwapRequest }) {
+export default function ItemDetails({ user, onSwapRequest, onLogout }) {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const { listings } = useMarketplace();
-  const item = listings.find((listing) => listing.id === id);
+  const { listings, loading, error } = useMarketplace();
+  const [fetchedItem, setFetchedItem] = useState(null);
+  const [itemError, setItemError] = useState("");
+  const item = listings.find((listing) => listing.id === id) || fetchedItem;
+
+  useEffect(() => {
+    if (listings.some((listing) => listing.id === id)) return undefined;
+    let active = true;
+    getItem(id)
+      .then((record) => {
+        if (active) setFetchedItem(normalizeListing(record));
+      })
+      .catch((requestError) => {
+        if (active) setItemError(requestError.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, listings]);
 
   function handleSwapRequest() {
-    if (onSwapRequest) {
-      onSwapRequest({
-        name: item.name,
-        seller: item.owner,
-      });
-      return;
-    }
-    navigate(`/account/profile/${encodeURIComponent(item.owner)}`, {
-      state: {
-        swapRequested: true,
-        itemName: item.name,
-        owner: item.owner,
-      },
-    });
+    onSwapRequest?.(item);
+  }
+
+  if ((loading || (!item && !itemError)) && !item) {
+    return (
+      <div className="app-layout">
+        <Sidebar active="Marketplace" onLogout={user ? onLogout : undefined} />
+        <main className="mx-auto max-w-3xl px-6 py-16" role="status">Loading item…</main>
+      </div>
+    );
   }
 
   if (!item) {
     return (
-      <main className="mx-auto max-w-3xl px-6 py-16">
-        <h1 className="text-3xl font-bold text-slate-900">Item not found</h1>
-        <p className="mt-2 text-slate-600">This item may have been removed or the link may be incorrect.</p>
-        <Link className="mt-5 inline-block font-semibold text-emerald-700 underline" to="/">Back to browse items</Link>
-      </main>
+      <div className="app-layout">
+        <Sidebar active="Marketplace" onLogout={user ? onLogout : undefined} />
+        <main className="mx-auto max-w-3xl px-6 py-16">
+          <h1 className="text-3xl font-bold text-slate-900">Item not found</h1>
+          <p className="mt-2 text-slate-600">This item may have been removed or the link may be incorrect.</p>
+          <p className="mt-2 text-slate-600">{itemError || error}</p>
+          <Link className="mt-5 inline-block font-semibold text-emerald-700 underline" to="/home">Back to browse items</Link>
+        </main>
+      </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f8f5] text-slate-800">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link className="text-2xl font-extrabold text-emerald-800" to="/">Swapora.</Link>
-          <nav className="flex flex-wrap gap-4 text-sm font-medium text-slate-600" aria-label="Main navigation">
-            <Link to="/">Browse items</Link>
-            <Link to="/community">Community feed</Link>
-            <Link to="/account/history">History</Link>
-            <Link to="/account/profile">My profile</Link>
-          </nav>
-        </div>
-      </header>
-
+    <div className="app-layout">
+      <Sidebar active="Marketplace" onLogout={user ? onLogout : undefined} />
+      <main className="min-h-screen bg-[#f7f8f5] text-slate-800">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <nav className="mb-6 text-sm text-slate-500" aria-label="Breadcrumb">
-          <Link className="hover:text-emerald-700" to="/">Home</Link>
+          <Link className="hover:text-emerald-700" to="/home">Home</Link>
           <span aria-hidden="true"> / </span>
           <span>{item.name}</span>
         </nav>
@@ -82,7 +92,7 @@ export default function ItemDetails({ onSwapRequest }) {
             <h1 className="mt-2 text-3xl font-bold text-slate-900">{item.name}</h1>
             <p className="mt-2 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-800">{item.condition}</p>
             <p className="mt-4 text-sm text-slate-600">
-              Shared by <Link className="font-semibold text-emerald-700" to="/account/profile">{item.owner}</Link>
+              Shared by <Link className="font-semibold text-emerald-700" to={`/account/profile/${item.ownerId}`}>{item.owner}</Link>
               <span aria-hidden="true"> · </span>{item.location}
             </p>
             <p className="mt-1 text-sm text-slate-500">{item.posted}</p>
@@ -105,14 +115,12 @@ export default function ItemDetails({ onSwapRequest }) {
                 aria-label={`Request to swap ${item.name} with ${item.owner}`}
                 disabled={
                   item.status !== "available" ||
-                  item.owner.trim().toLowerCase() ===
-                    (localStorage.getItem("swapora-user") || "seller").trim().toLowerCase()
+                  String(item.ownerId) === String(user?.id)
                 }
               >
                 {item.status !== "available"
                   ? "Already swapped"
-                  : item.owner.trim().toLowerCase() ===
-                    (localStorage.getItem("swapora-user") || "seller").trim().toLowerCase()
+                  : String(item.ownerId) === String(user?.id)
                     ? "Your listing"
                     : "Available for swap"}
               </button>
@@ -126,7 +134,7 @@ export default function ItemDetails({ onSwapRequest }) {
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6" aria-labelledby="owner-heading">
           <h2 className="text-lg font-bold text-slate-900" id="owner-heading">About the owner</h2>
           <p className="mt-2 text-slate-600">{item.owner} is sharing items with the Swapora community.</p>
-          <Link className="mt-3 inline-block font-semibold text-emerald-700 underline" to="/account/profile">View profile</Link>
+          <Link className="mt-3 inline-block font-semibold text-emerald-700 underline" to={`/account/profile/${item.ownerId}`}>View profile</Link>
         </section>
 
         <section className="mt-6 rounded-2xl bg-amber-50 p-6" aria-labelledby="safety-heading">
@@ -139,6 +147,7 @@ export default function ItemDetails({ onSwapRequest }) {
       <footer className="border-t border-slate-200 bg-white py-6 text-center text-sm text-slate-500">
         Swapora — share more, waste less.
       </footer>
-    </main>
+      </main>
+    </div>
   );
 }

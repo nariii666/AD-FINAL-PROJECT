@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import Sidebar from "../Components/Sidebar";
 import seedListings from "../listings.js";
 import "./Homepage.css";
 
 export default function SwaporaHome({
   items = seedListings,
   transactions = [],
-  username = "",
   isAuthenticated = false,
   onLogout,
 }) {
@@ -14,7 +14,7 @@ export default function SwaporaHome({
   const [selectedCategory, setSelectedCategory] = useState("All items");
   const categories = ["All items", ...new Set(items.map((item) => item.category))];
 
-  const availableListings = items.filter((item) => item.status !== "swapped");
+  const availableListings = items.filter((item) => item.status === "available");
   const filteredListings = availableListings.filter((item) => {
     const matchesCategory =
       selectedCategory === "All items" || item.category === selectedCategory;
@@ -35,32 +35,12 @@ export default function SwaporaHome({
   }
 
   return (
-    <main className="home-page">
-      <header className="home-header">
-        <Link className="home-brand" to="/" aria-label="Swapora home">Swapora.</Link>
-        <nav className="home-nav" aria-label="Main navigation">
-          <a href="#browse">Browse items</a>
-          <a href="#how-it-works">How it works</a>
-          <Link to="/community">Community feed</Link>
-          <Link to="/account/history">History</Link>
-          {isAuthenticated ? (
-            <>
-              <Link to="/marketplace">Marketplace</Link>
-              <Link to="/account/profile">Profile</Link>
-              <span className="home-account-name">Hi, {username}</span>
-              <button className="home-logout" type="button" onClick={onLogout}>
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link to="/sign-in">Sign in</Link>
-              <Link className="home-join" to="/join">Join Swapora</Link>
-            </>
-          )}
-        </nav>
-      </header>
-
+    <div className="app-layout">
+      <Sidebar
+        active="Home"
+        onLogout={isAuthenticated ? onLogout : undefined}
+      />
+      <main className="home-page">
       <section className="home-hero" aria-labelledby="welcome-heading">
         <div className="home-hero-inner">
           <p className="home-eyebrow">Small swaps, big impact!</p>
@@ -82,7 +62,6 @@ export default function SwaporaHome({
           </form>
           <div className="home-actions">
             <a className="home-primary" href="#browse">Explore items</a>
-            <Link to="/marketplace">Share an item</Link>
           </div>
         </div>
       </section>
@@ -151,11 +130,11 @@ export default function SwaporaHome({
             <li>Ask a question or meet the owner in the community feed.</li>
             <li>Agree on a thoughtful exchange and give something a second life.</li>
           </ol>
-          <Link to="/community">Visit the community feed</Link>
         </section>
       </div>
 
       <footer className="home-footer">Swapora — share more, waste less.</footer>
-    </main>
+      </main>
+    </div>
   );
 }

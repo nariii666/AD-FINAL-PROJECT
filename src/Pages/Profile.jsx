@@ -1,163 +1,202 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { getProfile, getUserProfile, rateUserProfile, updateProfile } from "../api";
 import Sidebar from "../Components/Sidebar";
+import RatingSystem from "../Components/ratingsystem";
 import "./Profile.css";
 
-const DEFAULT_BIO = "Sharing useful items and good finds with my community.";
-const DEFAULT_LOCATION = "Aklan, Philippines";
+const EMPTY_PROFILE = { name: "", bio: "", avatar: "", items: [], completed: 0 };
 
-function profileKey(name) {
-  return `swapora-profile:${encodeURIComponent(name.trim().toLowerCase())}`;
-}
-
-function readProfile(name) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(profileKey(name)) || "null");
-    if (saved && typeof saved === "object") {
-      return {
-        name: typeof saved.name === "string" && saved.name.trim() ? saved.name : name,
-        location: typeof saved.location === "string" ? saved.location : DEFAULT_LOCATION,
-        bio: typeof saved.bio === "string" ? saved.bio : DEFAULT_BIO,
-      };
-    }
-  } catch (error) {
-    console.error("Could not load Swapora profile.", error);
-  }
-  return { name, location: DEFAULT_LOCATION, bio: DEFAULT_BIO };
-}
-
-export default function Profile() {
-  const { username } = useParams();
-  const locationState = useLocation().state;
-  const storedName = localStorage.getItem("swapora-user") || "seller";
-  const profileName = username || storedName;
-  const initialProfile = readProfile(profileName);
-  const [name, setName] = useState(initialProfile.name);
-  const [location, setLocation] = useState(initialProfile.location);
-  const [bio, setBio] = useState(initialProfile.bio);
+export default function Profile({ user, onUserUpdate, onLogout }) {
+  const { userId } = useParams();
+  const profileId = userId || String(user.id);
+  const isOwnProfile = String(profileId) === String(user.id);
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
+  const [draft, setDraft] = useState({ name: "", bio: "" });
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ name, location, bio });
-  const [saveError, setSaveError] = useState("");
-  const isOwnProfile = profileName.toLowerCase() === storedName.toLowerCase();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [ratingError, setRatingError] = useState("");
+  const [ratingDraft, setRatingDraft] = useState(0);
+  const [reviewDraft, setReviewDraft] = useState("");
 
   useEffect(() => {
-    const profile = readProfile(profileName);
-    setName(profile.name);
-    setLocation(profile.location);
-    setBio(profile.bio);
-    setDraft(profile);
-    setEditing(false);
-  }, [profileName]);
-
-  function openEditor() {
-    setDraft({ name, location, bio });
-    setEditing(true);
-  }
-
-  function saveProfile(event) {
-    event.preventDefault();
-    const nextName = draft.name.trim();
-    if (!nextName) return;
-    const profile = {
-      name: nextName,
-      location: draft.location.trim() || DEFAULT_LOCATION,
-      bio: draft.bio.trim() || DEFAULT_BIO,
+    let active = true;
+    setLoading(true);
+    (isOwnProfile ? getProfile() : getUserProfile(profileId))
+      .then((result) => {
+        if (!active) return;
+        setProfile({ ...EMPTY_PROFILE, ...result });
+        setDraft({ name: result.name || "", bio: result.bio || "" });
+        setError("");
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
+  }, [isOwnProfile, profileId]);
+
+  async function saveProfile(event) {
+    event.preventDefault();
     try {
-      localStorage.setItem(profileKey(profileName), JSON.stringify(profile));
-    } catch (error) {
-      console.error("Could not save Swapora profile.", error);
-      setSaveError("Your profile changes could not be saved in this browser.");
-      return;
+      const saved = await updateProfile({
+        name: draft.name.trim(),
+        bio: draft.bio.trim(),
+        avatar: profile.avatar || "",
+      });
+      setProfile((current) => ({ ...current, ...saved }));
+      if (isOwnProfile) onUserUpdate?.({ ...user, ...saved });
+      setEditing(false);
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
     }
-    setName(profile.name);
-    setLocation(profile.location);
-    setBio(profile.bio);
-    setSaveError("");
-    setEditing(false);
   }
 
   return (
-    <div className="profile-page">
-      <Sidebar active="Profile" />
+    <div className="app-layout profile-page">
+      <Sidebar active="Profile" onLogout={onLogout} />
       <main className="profile-content">
         <header className="profile-header">
-          <p className="profile-eyebrow">
-            {isOwnProfile ? "Your little corner" : "Meet the member"}
-          </p>
+          <p className="profile-eyebrow">{isOwnProfile ? "Your little corner" : "Meet the member"}</p>
           <h1>Profile</h1>
         </header>
 
-        <section className="profile-card" aria-label="Profile details">
-          <div className="profile-avatar" aria-hidden="true">
-            {name.charAt(0).toUpperCase()}
-          </div>
-          <div className="profile-details">
-            <h2>{name}</h2>
-            <p className="profile-location">⌖ {location}</p>
-            <p>{bio}</p>
-          </div>
-          {isOwnProfile && (
-            <button type="button" className="profile-edit-button" onClick={openEditor}>
-              Edit profile
-            </button>
-          )}
-        </section>
+        {loading ? (
+          <p role="status">Loading profile…</p>
+        ) : error && !profile.id ? (
+          <p className="profile-save-error" role="alert">{error}</p>
+        ) : (
+          <>
+            <section className="profile-card" aria-label="Profile details">
+              <div className="profile-avatar" aria-hidden="true">
+                {(profile.name || "?").charAt(0).toUpperCase()}
+              </div>
+              <div className="profile-details">
+                <h2>{profile.name}</h2>
+                <p className="profile-location">Member of the Swapora community</p>
+                <p>{profile.bio || "Sharing useful items and good finds with my community."}</p>
+                <div className="profile-rating">
+                  <RatingSystem
+                    value={isOwnProfile ? profile.average_rating || 0 : ratingDraft || profile.my_rating || 0}
+                    interactive={!isOwnProfile}
+                    onChange={setRatingDraft}
+                    label="member rating"
+                  />
+                  <span>{profile.average_rating || 0} / 5 · {profile.rating_count || 0} ratings</span>
+                </div>
+                {!isOwnProfile && (
+                  <form className="profile-review-form" onSubmit={async (event) => {
+                    event.preventDefault();
+                    if (!ratingDraft) {
+                      setRatingError("Choose a star rating first.");
+                      return;
+                    }
+                    try {
+                      const updated = await rateUserProfile(profileId, ratingDraft, reviewDraft);
+                      setProfile((current) => ({ ...current, ...updated }));
+                      setRatingDraft(0);
+                      setReviewDraft("");
+                      setRatingError("");
+                    } catch (requestError) {
+                      setRatingError(requestError.message);
+                    }
+                  }}>
+                    <label htmlFor="profile-review">Leave a rating comment</label>
+                    <textarea id="profile-review" value={reviewDraft} maxLength="500" rows="3"
+                      onChange={(event) => setReviewDraft(event.target.value)}
+                      placeholder="Share a few words about your experience..." />
+                    <button type="submit" disabled={!ratingDraft}>Save rating</button>
+                  </form>
+                )}
+                <div className="profile-rating-breakdown" aria-label="Rating distribution">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = profile.rating_distribution?.[star] || 0;
+                    const percent = profile.rating_count ? Math.round(count * 100 / profile.rating_count) : 0;
+                    return <div className="rating-breakdown-row" key={star}>
+                      <span>{star} star</span>
+                      <span className="rating-percent-track"><span style={{ width: `${percent}%` }} /></span>
+                      <span>{percent}%</span>
+                    </div>;
+                  })}
+                </div>
+                {profile.reviews?.length > 0 && (
+                  <div className="profile-reviews" aria-label="Rating comments">
+                    <h3>Comments</h3>
+                    {profile.reviews.map((review) => <article key={review.id}>
+                      <strong>{review.rater_name}</strong>
+                      <RatingSystem value={review.rating} label="review rating" />
+                      {review.comment && <p>{review.comment}</p>}
+                    </article>)}
+                  </div>
+                )}
+                {ratingError && <p className="profile-save-error" role="alert">{ratingError}</p>}
+              </div>
+              {isOwnProfile && (
+                <button
+                  type="button"
+                  className="profile-edit-button"
+                  onClick={() => setEditing(true)}
+                >
+                  Edit profile
+                </button>
+              )}
+            </section>
 
-        {!isOwnProfile && (
-          <Link className="profile-marketplace-link" to={`/inbox/${encodeURIComponent(profileName)}`}>
-            Message {name}
-          </Link>
+            {!isOwnProfile && (
+              <Link className="profile-marketplace-link" to={`/inbox/${profile.id}`}>
+                Message {profile.name}
+              </Link>
+            )}
+
+            {editing && (
+              <form className="profile-edit-form" onSubmit={saveProfile}>
+                <h2>Edit profile</h2>
+                <label>
+                  Name
+                  <input
+                    value={draft.name}
+                    onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                    maxLength="100"
+                    required
+                  />
+                </label>
+                <label>
+                  Bio
+                  <textarea
+                    value={draft.bio}
+                    onChange={(event) => setDraft((current) => ({ ...current, bio: event.target.value }))}
+                    maxLength="240"
+                    rows="4"
+                  />
+                </label>
+                <div className="profile-form-actions">
+                  <button type="button" onClick={() => setEditing(false)}>Cancel</button>
+                  <button type="submit">Save changes</button>
+                </div>
+              </form>
+            )}
+
+            {profile.items?.length > 0 && (
+              <section className="profile-card" aria-label="Member listings">
+                <h2>Items shared</h2>
+                <ul>
+                  {profile.items.map((item) => (
+                    <li key={item.id}>
+                      <Link to={`/items/${item.id}`}>{item.name}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
         )}
-
-        {locationState?.swapRequested && (
-          <section className="profile-swap-request" role="status" aria-live="polite">
-            <strong>Swap request ready</strong>
-            <p>
-              Ask {locationState.owner || name} about <b>{locationState.itemName}</b>.
-              Agree on item condition, meeting place, and handoff details before swapping.
-            </p>
-          </section>
-        )}
-
-        {editing && (
-          <form className="profile-edit-form" onSubmit={saveProfile}>
-            <h2>Edit profile</h2>
-            <label>
-              Name
-              <input
-                value={draft.name}
-                onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-                maxLength="50"
-                required
-              />
-            </label>
-            <label>
-              Location
-              <input
-                value={draft.location}
-                onChange={(event) => setDraft((current) => ({ ...current, location: event.target.value }))}
-                maxLength="80"
-              />
-            </label>
-            <label>
-              Bio
-              <textarea
-                value={draft.bio}
-                onChange={(event) => setDraft((current) => ({ ...current, bio: event.target.value }))}
-                maxLength="240"
-                rows="4"
-              />
-            </label>
-            <div className="profile-form-actions">
-              <button type="button" onClick={() => setEditing(false)}>Cancel</button>
-              <button type="submit">Save changes</button>
-            </div>
-          </form>
-        )}
-
-        {saveError && <p className="profile-save-error" role="alert">{saveError}</p>}
-
+        {error && profile.id && <p className="profile-save-error" role="alert">{error}</p>}
         <Link className="profile-marketplace-link" to="/marketplace">
           Go to the marketplace
         </Link>

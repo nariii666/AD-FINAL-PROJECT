@@ -15,10 +15,10 @@ const { Server } = require("socket.io");
 const app = express();
 const server = http.createServer(app);
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.BACKEND_PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET;
 const CLIENT_URL =
-    process.env.CLIENT_URL || "http://localhost:5173";
+    process.env.CLIENT_URL || "http://localhost:3000";
 
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
     throw new Error("JWT_SECRET must have at least 32 characters");
@@ -144,6 +144,32 @@ CREATE TABLE IF NOT EXISTS notifications (
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
 
+CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    parent_id INTEGER,
+    text TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (item_id) REFERENCES items(id),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (parent_id) REFERENCES comments(id)
+);
+
+CREATE TABLE IF NOT EXISTS profile_ratings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    rater_id INTEGER NOT NULL,
+    rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (profile_id) REFERENCES users(id),
+    FOREIGN KEY (rater_id) REFERENCES users(id),
+    UNIQUE(profile_id, rater_id)
+);
+
 CREATE TABLE IF NOT EXISTS points_history (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -193,6 +219,11 @@ VALUES
     ('Premium Profile Badge', 500);
 
 `);
+
+const profileRatingColumns = db.prepare("PRAGMA table_info(profile_ratings)").all();
+if (!profileRatingColumns.some((column) => column.name === "comment")) {
+    db.exec("ALTER TABLE profile_ratings ADD COLUMN comment TEXT NOT NULL DEFAULT ''");
+}
 
 
 // ==========================================
@@ -276,6 +307,42 @@ function completedSwaps(userId) {
             OR owner_id = ?
         )
     `, userId, userId).total;
+}
+
+function getProfileRatingSummary(profileId, raterId) {
+    const summary = get(`
+        SELECT AVG(rating) AS average_rating, COUNT(*) AS rating_count
+        FROM profile_ratings
+        WHERE profile_id = ?
+    `, profileId);
+    const ownRating = get(`
+        SELECT rating, comment FROM profile_ratings
+        WHERE profile_id = ? AND rater_id = ?
+    `, profileId, raterId);
+    const counts = all(`
+        SELECT rating, COUNT(*) AS count
+        FROM profile_ratings
+        WHERE profile_id = ?
+        GROUP BY rating
+    `, profileId);
+    const reviews = all(`
+        SELECT profile_ratings.id, profile_ratings.rating, profile_ratings.comment,
+               profile_ratings.created_at, users.name AS rater_name
+        FROM profile_ratings
+        JOIN users ON users.id = profile_ratings.rater_id
+        WHERE profile_ratings.profile_id = ?
+        ORDER BY profile_ratings.updated_at DESC
+    `, profileId);
+    const ratingDistribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    counts.forEach(({ rating, count }) => { ratingDistribution[rating] = count; });
+    return {
+        average_rating: summary.average_rating ? Number(summary.average_rating.toFixed(1)) : 0,
+        rating_count: summary.rating_count,
+        my_rating: ownRating?.rating || 0,
+        my_rating_comment: ownRating?.comment || "",
+        rating_distribution: ratingDistribution,
+        reviews,
+    };
 }
 
 function createNotification(
@@ -430,26 +497,42 @@ app.post("/api/auth/register", (req, res) => {
         fail(400, "Invalid email or password");
     }
 
-    const existingUser = get(`
-        SELECT id FROM users WHERE email = ?
-    `, email);
+    const createUser = db.transaction(() => {
+        const existingUser = get(`
+            SELECT id FROM users WHERE email = ?
+        `, email);
 
-    if (existingUser) {
-        fail(409, "Email already registered");
+        if (existingUser) {
+            fail(409, "Email already registered");
+        }
+
+        const hashedPassword = bcrypt.hashSync(password, 12);
+        const result = run(`
+            INSERT INTO users (name, email, password)
+            VALUES (?, ?, ?)
+        `, name, email, hashedPassword);
+
+        return get(`
+            SELECT id, name, email, created_at
+            FROM users
+            WHERE id = ?
+        `, result.lastInsertRowid);
+    });
+
+    let user;
+    try {
+        user = createUser();
+    } catch (error) {
+        if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+            fail(409, "Email already registered");
+        }
+        throw error;
     }
-
-    const hashedPassword = bcrypt.hashSync(
-        password, 12
-    );
-
-    const result = run(`
-        INSERT INTO users (name, email, password)
-        VALUES (?, ?, ?)
-    `, name, email, hashedPassword);
 
     res.status(201).json({
         message: "Registration successful",
-        userId: result.lastInsertRowid
+        userId: user.id,
+        user
     });
 });
 
@@ -521,6 +604,51 @@ const itemQuery = `
         ON items.owner_id = users.id
 `;
 
+function withItemComments(items) {
+    if (!items.length) return [];
+
+    const itemIds = items.map(item => item.id);
+    const placeholders = itemIds.map(() => "?").join(", ");
+    const comments = all(`
+        SELECT
+            comments.*,
+            users.name AS author
+        FROM comments
+        JOIN users ON users.id = comments.user_id
+        WHERE comments.item_id IN (${placeholders})
+        ORDER BY comments.id ASC
+    `, ...itemIds);
+    const repliesByParent = new Map();
+    for (const comment of comments) {
+        if (comment.parent_id == null) continue;
+        const replies = repliesByParent.get(comment.parent_id) || [];
+        replies.push({
+            ...comment,
+            id: String(comment.id),
+            author: comment.author,
+        });
+        repliesByParent.set(comment.parent_id, replies);
+    }
+
+    const commentsByItem = new Map();
+    for (const comment of comments) {
+        if (comment.parent_id != null) continue;
+        const itemComments = commentsByItem.get(comment.item_id) || [];
+        itemComments.push({
+            ...comment,
+            id: String(comment.id),
+            author: comment.author,
+            replies: repliesByParent.get(comment.id) || [],
+        });
+        commentsByItem.set(comment.item_id, itemComments);
+    }
+
+    return items.map(item => ({
+        ...item,
+        comments: commentsByItem.get(item.id) || [],
+    }));
+}
+
 app.get(
     ["/api/home", "/api/items"],
     (req, res) => {
@@ -554,7 +682,7 @@ app.get(
             category
         );
 
-        res.json(items);
+        res.json(withItemComments(items));
     }
 );
 
@@ -594,7 +722,7 @@ app.get("/api/exchange", authenticate, (req, res) => {
         category
     );
 
-    res.json(items);
+    res.json(withItemComments(items));
 });
 
 
@@ -619,6 +747,7 @@ app.get("/api/profile", authenticate, (req, res) => {
         ...req.user,
         points: getBalance(userId),
         completed: completedSwaps(userId),
+        ...getProfileRatingSummary(userId, userId),
         items
     });
 });
@@ -675,8 +804,33 @@ app.get("/api/profile/:id", authenticate, (req, res) => {
     res.json({
         ...user,
         completed: completedSwaps(userId),
+        ...getProfileRatingSummary(userId, req.user.id),
         items
     });
+});
+
+app.put("/api/profile/:id/rating", authenticate, (req, res) => {
+    const profileId = validId(req.params.id);
+    const rating = Number(req.body.rating);
+    if (!get("SELECT id FROM users WHERE id = ?", profileId)) {
+        fail(404, "User not found");
+    }
+    if (profileId === Number(req.user.id)) {
+        fail(400, "You cannot rate your own profile");
+    }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        fail(400, "Rating must be between 1 and 5");
+    }
+    const comment = optionalText(req.body.comment, 500) || "";
+    run(`
+        INSERT INTO profile_ratings (profile_id, rater_id, rating, comment)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(profile_id, rater_id) DO UPDATE SET
+            rating = excluded.rating,
+            comment = excluded.comment,
+            updated_at = CURRENT_TIMESTAMP
+    `, profileId, req.user.id, rating, comment);
+    res.json(getProfileRatingSummary(profileId, req.user.id));
 });
 
 
@@ -744,17 +898,40 @@ app.get(
     (req, res) => {
 
         const notifications = all(`
-            SELECT * FROM notifications
-            WHERE user_id = ?
+            SELECT
+                notifications.*,
+                message_sender.id AS actor_id,
+                message_sender.name AS actor_name,
+                item_owner.id AS actor_item_owner_id,
+                item_owner.name AS actor_item_owner_name,
+                notified_item.name AS item_name,
+                exchanges.requester_id,
+                exchanges.owner_id,
+                requester.name AS requester_name,
+                owner.name AS owner_name
+            FROM notifications
+            LEFT JOIN users message_sender
+                ON notifications.type = 'message'
+                AND message_sender.id = notifications.reference_id
+            LEFT JOIN items notified_item
+                ON notifications.type = 'new_item'
+                AND notified_item.id = notifications.reference_id
+            LEFT JOIN users item_owner ON item_owner.id = notified_item.owner_id
+            LEFT JOIN exchange_requests exchanges
+                ON notifications.type IN ('exchange', 'swap')
+                AND exchanges.id = notifications.reference_id
+            LEFT JOIN users requester ON requester.id = exchanges.requester_id
+            LEFT JOIN users owner ON owner.id = exchanges.owner_id
+            WHERE notifications.user_id = ?
 
             ORDER BY
                 CASE
-                    WHEN type = 'message'
-                    AND is_read = 0 THEN 0
-                    WHEN is_read = 0 THEN 1
+                    WHEN notifications.type = 'message'
+                    AND notifications.is_read = 0 THEN 0
+                    WHEN notifications.is_read = 0 THEN 1
                     ELSE 2
                 END,
-                id DESC
+                notifications.id DESC
 
             LIMIT 100
         `, req.user.id);
@@ -1358,6 +1535,11 @@ app.patch(
                         swap.requested_item_id
                     );
 
+                    const completedItemNames = [
+                        getItem(swap.offered_item_id)?.name,
+                        getItem(swap.requested_item_id)?.name,
+                    ].filter(Boolean).join(" and ");
+
 
                     // AWARD POINTS
 
@@ -1365,6 +1547,16 @@ app.patch(
                         swap.requester_id,
                         swap.owner_id
                     ]) {
+
+                        notifications.push(
+                            createNotification(
+                                participant,
+                                "swap_complete",
+                                "Swap Completed",
+                                `Your swap for ${completedItemNames} was completed successfully.`,
+                                swapId
+                            )
+                        );
 
                         let earned = 20;
 
@@ -1474,7 +1666,76 @@ app.get("/api/items/:id", (req, res) => {
         fail(404, "Item not found");
     }
 
-    res.json(item);
+    res.json(withItemComments([item])[0]);
+});
+
+app.get("/api/items/:id/comments", (req, res) => {
+    const itemId = validId(req.params.id);
+    if (!getItem(itemId)) {
+        fail(404, "Item not found");
+    }
+    res.json(withItemComments([getItem(itemId)])[0].comments);
+});
+
+app.post("/api/items/:id/comments", authenticate, (req, res) => {
+    const itemId = validId(req.params.id);
+    const item = getItem(itemId);
+    if (!item || item.status === "deleted") {
+        fail(404, "Item not found");
+    }
+    const message = text(req.body.text, 1000);
+    const result = run(`
+        INSERT INTO comments (item_id, user_id, text)
+        VALUES (?, ?, ?)
+    `, itemId, req.user.id, message);
+    const created = all(`
+        SELECT comments.*, users.name AS author
+        FROM comments JOIN users ON users.id = comments.user_id
+        WHERE comments.id = ?
+    `, result.lastInsertRowid)[0];
+    io.emit("item_updated", withItemComments([getItem(itemId)])[0]);
+    res.status(201).json({ ...created, replies: [] });
+});
+
+app.post("/api/comments/:id/replies", authenticate, (req, res) => {
+    const parentId = validId(req.params.id);
+    const parent = get("SELECT * FROM comments WHERE id = ?", parentId);
+    if (!parent) {
+        fail(404, "Comment not found");
+    }
+    const message = text(req.body.text, 1000);
+    const result = run(`
+        INSERT INTO comments (item_id, user_id, parent_id, text)
+        VALUES (?, ?, ?, ?)
+    `, parent.item_id, req.user.id, parentId, message);
+    const created = all(`
+        SELECT comments.*, users.name AS author
+        FROM comments JOIN users ON users.id = comments.user_id
+        WHERE comments.id = ?
+    `, result.lastInsertRowid)[0];
+    io.emit("item_updated", withItemComments([getItem(parent.item_id)])[0]);
+    res.status(201).json(created);
+});
+
+app.delete("/api/comments/:id", authenticate, (req, res) => {
+    const commentId = validId(req.params.id);
+    const comment = get("SELECT * FROM comments WHERE id = ?", commentId);
+    if (
+        !comment ||
+        String(comment.user_id) !== String(req.user.id)
+    ) {
+        fail(404, "Comment not found");
+    }
+
+    db.transaction(() => {
+        if (comment.parent_id === null) {
+            run("DELETE FROM comments WHERE parent_id = ?", commentId);
+        }
+        run("DELETE FROM comments WHERE id = ?", commentId);
+    })();
+
+    io.emit("item_updated", withItemComments([getItem(comment.item_id)])[0]);
+    res.json({ message: "Comment deleted successfully" });
 });
 
 
@@ -1680,7 +1941,7 @@ function itemFields(body) {
         text(body.description, 3000),
         text(body.category, 100),
         text(body.condition, 100),
-        optionalText(body.image, 2000)
+        optionalText(body.image, 1000000)
     ];
 }
 

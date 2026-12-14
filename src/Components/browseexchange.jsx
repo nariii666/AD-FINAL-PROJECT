@@ -1,67 +1,58 @@
-import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { getExchangeItems } from "../api";
 import { useMarketplace } from "../MarketplaceContext";
+import { normalizeListing } from "../marketplaceData";
+import Sidebar from "./Sidebar";
 
-export default function ExchangeRequestPage({ onSwapRequest, username = "You" }) {
-  const { listings, addComment } = useMarketplace();
+export default function ExchangeRequestPage({ onSwapRequest, onLogout, username = "You" }) {
+  const { addComment } = useMarketplace();
   const [search, setSearch] = useState("");
   const [commentDrafts, setCommentDrafts] = useState({});
+  const [commentError, setCommentError] = useState("");
+  const [availablePosts, setAvailablePosts] = useState([]);
+  const [loadError, setLoadError] = useState("");
 
-  const availablePosts = listings.filter((post) => post.status === "available");
-  const filteredPosts = availablePosts.filter((post) =>
-    `${post.title} ${post.item} ${post.category} ${post.about}`
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  );
+  useEffect(() => {
+    let active = true;
+    getExchangeItems(search)
+      .then((items) => {
+        if (active) {
+          setAvailablePosts(items.map(normalizeListing));
+          setLoadError("");
+        }
+      })
+      .catch((error) => {
+        if (active) setLoadError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [search]);
+
+  const filteredPosts = availablePosts;
 
   const handleCommentChange = (postId, value) => {
     setCommentDrafts((drafts) => ({ ...drafts, [postId]: value }));
   };
 
-  const handleCommentSubmit = (event, postId) => {
+  const handleCommentSubmit = async (event, postId) => {
     event.preventDefault();
     const text = (commentDrafts[postId] || "").trim();
     if (!text) return;
 
-    addComment(postId, {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      author: username,
-      initials: username
-        .split(/\s+/)
-        .map((part) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase(),
-      text,
-      replies: [],
-    });
-    setCommentDrafts((drafts) => ({ ...drafts, [postId]: "" }));
+    try {
+      await addComment(postId, { author: username, text });
+      setCommentDrafts((drafts) => ({ ...drafts, [postId]: "" }));
+      setCommentError("");
+    } catch (error) {
+      setCommentError(error.message);
+    }
   };
 
   return (
-    <main className="min-h-screen bg-[#f7f8f5] text-slate-800">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <Link to="/" className="text-2xl font-extrabold tracking-tight text-emerald-800">
-            Swapora<span className="text-emerald-500">.</span>
-          </Link>
-          <nav className="flex items-center gap-5 text-sm font-medium text-slate-600" aria-label="Main navigation">
-            <Link className="hidden hover:text-emerald-700 sm:inline" to="/">Browse items</Link>
-            <a className="text-emerald-700" href="#feed" aria-current="page">Community feed</a>
-            <Link className="hidden hover:text-emerald-700 sm:inline" to="/marketplace">Marketplace</Link>
-            <Link className="hidden hover:text-emerald-700 sm:inline" to="/account/profile">Profile</Link>
-            <Link className="hidden hover:text-emerald-700 sm:inline" to="/account/history">History</Link>
-            <Link className="hidden hover:text-emerald-700 sm:inline" to="/inbox">Inbox</Link>
-          </nav>
-          <a
-            href="#feed"
-            className="rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
-          >
-            Explore feed
-          </a>
-        </div>
-      </header>
-
+    <div className="app-layout">
+      <Sidebar active="Community" onLogout={onLogout} />
+      <main className="min-h-screen bg-[#f7f8f5] text-slate-800">
       <section className="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 text-white">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1fr_auto] md:items-center md:py-16">
           <div className="max-w-2xl">
@@ -80,6 +71,11 @@ export default function ExchangeRequestPage({ onSwapRequest, username = "You" })
           </div>
         </div>
       </section>
+      {loadError && (
+        <p className="mx-auto mt-6 max-w-6xl px-4 text-sm font-semibold text-rose-700" role="alert">
+          Community listings could not be loaded: {loadError}
+        </p>
+      )}
 
       <div id="feed" className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_290px] lg:py-10">
         <section aria-labelledby="feed-heading">
@@ -153,10 +149,7 @@ export default function ExchangeRequestPage({ onSwapRequest, username = "You" })
                     <button
                       type="button"
                       onClick={() =>
-                        onSwapRequest?.({
-                          name: post.item,
-                          seller: post.owner,
-                        })
+                        onSwapRequest?.(post)
                       }
                       className="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
                       aria-label={`Chat with ${post.owner} about swapping ${post.item}`}
@@ -210,6 +203,7 @@ export default function ExchangeRequestPage({ onSwapRequest, username = "You" })
                         Comment
                       </button>
                     </form>
+                    {commentError && <p className="mt-2 text-sm text-rose-700" role="alert">{commentError}</p>}
                   </section>
                 </div>
               </article>
@@ -245,6 +239,7 @@ export default function ExchangeRequestPage({ onSwapRequest, username = "You" })
       <footer className="border-t border-slate-200 bg-white py-6 text-center text-sm text-slate-500">
         Swapora — share more, waste less.
       </footer>
-    </main>
+      </main>
+    </div>
   );
 }

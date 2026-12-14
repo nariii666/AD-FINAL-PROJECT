@@ -1,21 +1,23 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { useMarketplace } from "../MarketplaceContext";
+import Sidebar from "../Components/Sidebar";
 import "./addpage.css";
 
 export default function AddPage({
   username = "seller",
+  userId,
   onLogout,
-  onRecordTransaction,
   onSwapRequest,
   onItemPosted,
-  completedItems = {},
 }) {
   const {
     listings: products,
     addListing,
     addComment: addListingComment,
     addReply: addListingReply,
+    deleteListing,
+    deleteComment,
+    deleteReply,
   } = useMarketplace();
   const [query, setQuery] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -23,44 +25,87 @@ export default function AddPage({
   const [replyDrafts, setReplyDrafts] = useState({});
   const [photoPreview, setPhotoPreview] = useState("");
   const [photoError, setPhotoError] = useState("");
+  const [componentError, setComponentError] = useState("");
+
+  function isOwnedByCurrentUser(record) {
+    const ownsById =
+      userId != null &&
+      record.user_id != null &&
+      String(record.user_id) === String(userId);
+    const ownsByName =
+      typeof record.author === "string" &&
+      record.author.trim().toLowerCase() === username.trim().toLowerCase();
+    return ownsById || ownsByName;
+  }
 
   function updateDraft(setter, key, value) {
     setter((current) => ({ ...current, [key]: value }));
   }
 
-  function addComment(productId, event) {
+  async function addComment(productId, event) {
     event.preventDefault();
     const text = commentDrafts[productId]?.trim();
     if (!text) return;
-    addListingComment(productId, {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      author: username,
-      text,
-      replies: [],
-    });
-    updateDraft(setCommentDrafts, productId, "");
+    try {
+      await addListingComment(productId, { author: username, text });
+      updateDraft(setCommentDrafts, productId, "");
+      setComponentError("");
+    } catch (error) {
+      setComponentError(error.message);
+    }
   }
 
-  function addReply(productId, commentId, event) {
+  async function addReply(productId, commentId, event) {
     event.preventDefault();
     const key = `${productId}-${commentId}`;
     const text = replyDrafts[key]?.trim();
     if (!text) return;
-    addListingReply(productId, commentId, {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      author: username,
-      text,
-    });
-    updateDraft(setReplyDrafts, key, "");
+    try {
+      await addListingReply(productId, commentId, { author: username, text });
+      updateDraft(setReplyDrafts, key, "");
+      setComponentError("");
+    } catch (error) {
+      setComponentError(error.message);
+    }
   }
 
-  function createProduct(event) {
+  async function removeListing(productId) {
+    if (!window.confirm("Delete this post? This action cannot be undone.")) return;
+    try {
+      await deleteListing(productId);
+      setComponentError("");
+    } catch (error) {
+      setComponentError(error.message);
+    }
+  }
+
+  async function removeComment(productId, commentId) {
+    if (!window.confirm("Delete this comment? This action cannot be undone.")) return;
+    try {
+      await deleteComment(productId, commentId);
+      setComponentError("");
+    } catch (error) {
+      setComponentError(error.message);
+    }
+  }
+
+  async function removeReply(productId, commentId, replyId) {
+    if (!window.confirm("Delete this reply? This action cannot be undone.")) return;
+    try {
+      await deleteReply(productId, commentId, replyId);
+      setComponentError("");
+    } catch (error) {
+      setComponentError(error.message);
+    }
+  }
+
+  async function createProduct(event) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const name = String(form.get("product-name") || "").trim();
     if (!name) return;
     const product = {
-      id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       name,
       category: String(form.get("product-category") || "Other"),
       description:
@@ -75,13 +120,18 @@ export default function AddPage({
       photoDescription: String(form.get("photo-description") || "").trim(),
       comments: [],
     };
-    addListing(product);
-    onItemPosted?.(product);
-    event.currentTarget.reset();
-    setPhotoPreview("");
-    setPhotoError("");
-    setShowForm(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    try {
+      await addListing(product);
+      onItemPosted?.();
+      formElement.reset();
+      setPhotoPreview("");
+      setPhotoError("");
+      setComponentError("");
+      setShowForm(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      setComponentError(error.message);
+    }
   }
 
   function handlePhotoChange(event) {
@@ -96,8 +146,8 @@ export default function AddPage({
       event.target.value = "";
       return;
     }
-    if (file.size > 1024 * 1024) {
-      setPhotoError("Choose an image smaller than 1 MB so it can be saved in this browser.");
+    if (file.size > 700 * 1024) {
+      setPhotoError("Choose an image smaller than 700 KB.");
       event.target.value = "";
       return;
     }
@@ -114,31 +164,11 @@ export default function AddPage({
   );
 
   return (
-    <main className="marketplace">
-      <header className="market-header">
-        <Link className="brand" to="/" aria-label="Swapora Marketplace home">
-          <span className="brand-mark">✳</span> SWAPORA
-        </Link>
-        <nav className="market-nav" aria-label="Main navigation">
-          <Link to="/">Browse items</Link>
-          <Link to="/community">Community feed</Link>
-          <Link to="/account/profile">Profile</Link>
-          <Link to="/account/history">History</Link>
-          <Link to="/account/points">Points</Link>
-        </nav>
-        <div className="header-right">
-          <span className="signed-in">
-            <span className="online-dot" /> Hi, {username}
-          </span>
-          <button className="text-button" onClick={onLogout} type="button">
-            Log out
-          </button>
-        </div>
-      </header>
-
+    <div className="app-layout">
+      <Sidebar active="Marketplace" onLogout={onLogout} />
+      <main className="marketplace">
       <section className="market-hero" id="top">
         <div className="hero-copy">
-          <span className="eyebrow">GOOD FINDS, CLOSE TO HOME</span>
           <h1>
             Little finds.
             <br />
@@ -247,6 +277,7 @@ export default function AddPage({
             <button className="primary-button submit-product" type="submit">
               Post to the community <span>↗</span>
             </button>
+            {componentError && <p className="photo-error" role="alert">{componentError}</p>}
           </form>
         )}
 
@@ -300,6 +331,19 @@ export default function AddPage({
                         </span>
                       </div>
                       <span className="public-label">PUBLIC</span>
+                      {isOwnedByCurrentUser({
+                        user_id: product.ownerId,
+                        author: product.owner,
+                      }) && (
+                        <button
+                          className="delete-button post-delete"
+                          type="button"
+                          onClick={() => removeListing(product.id)}
+                          aria-label={`Delete ${product.name}`}
+                        >
+                          Delete
+                        </button>
+                      )}
                     </div>
                     <div className="product-title-row">
                       <h3>{product.name}</h3>
@@ -329,26 +373,10 @@ export default function AddPage({
                       </span>
                       <span className="local-tag">✦ Local seller</span>
                     </div>
-                    {product.status === "swapped" ? (
+                    {product.status !== "available" && (
                       <p className="transaction-recorded" role="status">
                         This listing is no longer available.
                       </p>
-                    ) : completedItems[String(product.id)] ? (
-                      <p className="transaction-recorded" role="status">
-                        Recorded as {completedItems[String(product.id)]}.
-                      </p>
-                    ) : (
-                      <div className="transaction-actions">
-                        <span>Record completed transaction</span>
-                        <div>
-                          <button
-                            onClick={() => onRecordTransaction(product, "swapped")}
-                            type="button"
-                          >
-                            Swapped
-                          </button>
-                        </div>
-                      </div>
                     )}
                     <div className="comments-area">
                       {product.comments.map((comment) => {
@@ -362,6 +390,16 @@ export default function AddPage({
                               <p>
                                 <strong>{comment.author}</strong> {comment.text}
                               </p>
+                              {isOwnedByCurrentUser(comment) && (
+                                <button
+                                  className="delete-button comment-delete"
+                                  type="button"
+                                  onClick={() => removeComment(product.id, comment.id)}
+                                  aria-label={`Delete comment by ${comment.author}`}
+                                >
+                                  Delete
+                                </button>
+                              )}
                             </div>
                             {comment.replies.map((reply) => (
                               <div className="reply-line" key={reply.id}>
@@ -372,6 +410,16 @@ export default function AddPage({
                                 <p>
                                   <strong>{reply.author}</strong> {reply.text}
                                 </p>
+                                {isOwnedByCurrentUser(reply) && (
+                                  <button
+                                    className="delete-button reply-delete"
+                                    type="button"
+                                    onClick={() => removeReply(product.id, comment.id, reply.id)}
+                                    aria-label={`Delete reply by ${reply.author}`}
+                                  >
+                                    Delete
+                                  </button>
+                                )}
                               </div>
                             ))}
                             <form
@@ -441,6 +489,7 @@ export default function AddPage({
                 </div>
               )}
             </div>
+            {componentError && <p className="photo-error" role="alert">{componentError}</p>}
             <p className="feed-end">
               <span>✿</span> That's all for now. Keep supporting your community.
             </p>
@@ -451,6 +500,7 @@ export default function AddPage({
         <span>✳ SWAPORA</span>
         <span>Made for the makers next door.</span>
       </footer>
-    </main>
+      </main>
+    </div>
   );
 }

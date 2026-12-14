@@ -4,70 +4,32 @@
   color: #263b32;
 }
 
-.home-header {
-  display: flex;
-  min-height: 72px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  border-bottom: 1px solid #e8eee8;
-  background: #fff;
-  padding: 14px max(5vw, calc((100vw - 1180px) / 2));
-}
-
-.home-brand {
-  color: #236043;
-  font-size: 23px;
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.home-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px;
-  font-size: 14px;
-}
-
-.home-nav a,
 .home-actions a {
   color: #496052;
   text-decoration: none;
 }
 
-.home-nav a:hover,
 .home-actions a:hover {
   color: #16704b;
 }
 
-.home-account-name {
-  color: #526357;
-  font-size: 13px;
-  font-weight: 600;
+.home-actions {
+  margin-top: 24px;
 }
 
-.home-logout {
-  border: 1px solid #dce5dc;
-  border-radius: 999px;
-  background: white;
-  padding: 9px 13px;
-  color: #496052;
-  font-size: 13px;
-}
-
-.home-logout:hover {
-  border-color: #9cb49a;
-  color: #16704b;
-}
-
-.home-nav .home-join,
 .home-actions .home-primary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
   border-radius: 999px;
   background: #24744d;
-  padding: 10px 16px;
+  padding: 10px 20px;
   color: white;
   font-weight: 700;
+}
+
+.home-search {
+  margin-bottom: 0;
 }
 
 .home-hero {
@@ -233,15 +195,6 @@
 }
 
 @media (max-width: 640px) {
-  .home-header {
-    align-items: flex-start;
-  }
-
-  .home-nav {
-    justify-content: flex-end;
-    gap: 10px;
-  }
-
   .home-hero {
     padding-top: 55px;
     padding-bottom: 55px;

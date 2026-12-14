@@ -1,7 +1,18 @@
-.account-sidebar {
-  display: flex;
+.app-layout {
+  display: grid;
   min-height: 100vh;
+  grid-template-columns: 220px minmax(0, 1fr);
+  background: #f7f8f5;
+}
+
+.account-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  height: 100vh;
   flex-direction: column;
+  overflow-y: auto;
   border-right: 1px solid #e3e9e1;
   background: #fffefa;
   padding: 28px 22px;
@@ -46,12 +57,21 @@
 }
 
 @media (max-width: 760px) {
+  .app-layout {
+    grid-template-columns: 1fr;
+  }
+
   .account-sidebar {
+    position: static;
+    height: auto;
     min-height: auto;
+    overflow-y: visible;
   }
 
   .account-sidebar-nav {
-    grid-template-columns: repeat(5, max-content);
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    grid-template-columns: none;
     overflow-x: auto;
   }
 }

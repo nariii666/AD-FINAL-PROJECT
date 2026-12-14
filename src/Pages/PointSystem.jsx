@@ -1,5 +1,5 @@
 import React from "react";
-import Sidebar from "./Sidebar";
+import Sidebar from "../Components/Sidebar";
 import "./PointsSystem.css";
 
 const pointSummary = {
